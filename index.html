@@ -735,7 +735,8 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
 .fp-media.tall > img,.fp-media.tall > video{aspect-ratio:9/16;object-fit:cover}
 .fp-badge{position:absolute;left:8px;bottom:8px;padding:1px 6px;background:var(--ink);color:#fff;font-family:var(--f-sys);font-size:11px}
 .fp-pola{display:flex;flex-wrap:wrap;gap:16px}
-.fp-pf{width:min(240px,100%);padding:10px 10px 40px;background:#fff;border:1px solid var(--plat-lo);box-shadow:2px 2px 0 rgba(0,0,0,.25);box-sizing:border-box}
+.fp-pf{width:min(320px,100%)}
+.fp-gbody .fp-pf{width:100%}
 .fp-pf img,.fp-pf video{width:100%}
 .fp-vid video{width:100%}
 .fp-audio{display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid var(--ink);background:var(--plat)}
@@ -784,8 +785,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
 .fp-gstack.pola .fp-gw{align-self:flex-start}
 .fp-gw{border:1px solid var(--ink);background:var(--plat);box-shadow:2px 2px 0 rgba(0,0,0,.55)}
 .fp-gtb{display:flex;align-items:center;justify-content:center;height:20px;border-bottom:1px solid var(--ink);background:repeating-linear-gradient(#ddd 0 1px,#888 1px 2px,#ddd 2px 3px);font-family:var(--f-sys);font-size:12px}
-.fp-gtb span{background:var(--plat);padding:0 8px}
-.fp-gbody{background:#fff;padding:8px}
+.fp-gbody{line-height:0}
 .fp-gbody > img,.fp-gbody > video{display:block;width:100%}
 </style>
 </head>
@@ -1595,7 +1595,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     const groupStack = () => {
       const box = el("div","fp-gstack" + (e.kind === "phone" ? " tall" : e.kind === "polaroid" ? " pola" : ""));
       media.forEach((m, i) => {
-        const w = el("div","fp-gw"); const tb = el("div","fp-gtb"); tb.append(el("span",null, `${i+1} of ${media.length}`));
+        const w = el("div","fp-gw"); const tb = el("div","fp-gtb"); tb.setAttribute("aria-hidden","true");
         const c = el("div","fp-gbody");
         if (e.kind === "polaroid"){ const f = el("div","fp-pf"); f.append(pic(m)); c.append(f); }
         else c.append(String(m.type || "").startsWith("video/") ? player(blob(m.id)) : pic(m));
