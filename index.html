@@ -779,19 +779,14 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
 .fp-compose select{font:inherit;min-height:32px}
 .fp-compose label.fp-check{flex-direction:row;align-items:center;gap:8px}
 .fp-media.one-tall > img,.fp-media.one-tall > video{max-width:360px}
-.fp-group{display:block;width:100%;max-width:480px;padding:0;margin:0 6px 6px 0;border:1px solid var(--ink);background:var(--plat);box-shadow:3px 3px 0 var(--plat),4px 4px 0 var(--ink),7px 7px 0 var(--plat),8px 8px 0 var(--ink);cursor:pointer;text-align:left;font:inherit;color:var(--ink)}
+.fp-gstack{display:flex;flex-direction:column;gap:14px}
+.fp-gstack.tall .fp-gw{max-width:380px}
+.fp-gstack.pola .fp-gw{align-self:flex-start}
+.fp-gw{border:1px solid var(--ink);background:var(--plat);box-shadow:2px 2px 0 rgba(0,0,0,.55)}
 .fp-gtb{display:flex;align-items:center;justify-content:center;height:20px;border-bottom:1px solid var(--ink);background:repeating-linear-gradient(#ddd 0 1px,#888 1px 2px,#ddd 2px 3px);font-family:var(--f-sys);font-size:12px}
 .fp-gtb span{background:var(--plat);padding:0 8px}
-.fp-gcov{display:block;position:relative;background:#fff}
-.fp-gcov img,.fp-gcov .vid{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:#222}
-.fp-gopen{position:absolute;right:8px;bottom:8px;padding:2px 8px;background:var(--ink);color:#fff;font-family:var(--f-sys);font-size:11px}
-.fp-group:hover .fp-gopen,.fp-group:focus-visible .fp-gopen{background:var(--sel)}
-.macdlg.gwin{width:min(720px,calc(100vw - 32px))}
-.macdlg.gwin .body{max-height:78vh;overflow-y:auto}
-.macdlg.gwin .actions{display:none}
-.fp-gitems{display:flex;flex-direction:column;gap:16px;padding:8px}
-.fp-gitems > img,.fp-gitems > video{display:block;width:100%;border:1px solid var(--ink);background:#bbb}
-.fp-gitems.pola{flex-direction:row;flex-wrap:wrap}
+.fp-gbody{background:#fff;padding:8px}
+.fp-gbody > img,.fp-gbody > video{display:block;width:100%}
 </style>
 </head>
 <body>
@@ -1596,33 +1591,22 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
       const im = el("img"); im.src = blob(m.id); im.alt = cap; im.loading = "lazy"; return im;
     };
     const out = (u, cls) => { const l = el("a", cls); l.href = u; l.target = "_blank"; l.rel = "noopener noreferrer"; return l; };
-    const groupCard = () => {
-      const names = {photo:"photos", scan:"scans", gif:"GIFs", phone:"iPhone", polaroid:"Polaroids", video:"videos"};
-      const label = `${media.length} ${names[e.kind] || "items"}`;
-      const b = el("button","fp-group"); b.type = "button"; b.setAttribute("aria-label", `Open ${label}`);
-      const tb = el("span","fp-gtb"); tb.append(el("span",null,label));
-      const cov = el("span","fp-gcov"); const m0 = media[0];
-      if (String(m0.type || "").startsWith("video/")) cov.append(el("span","vid"));
-      else { const im = el("img"); im.src = blob(m0.id); im.alt = ""; im.loading = "lazy"; cov.append(im); }
-      cov.append(el("span","fp-gopen","open"));
-      b.append(tb, cov);
-      b.addEventListener("click", () => {
-        macDialog(label, (body) => {
-          const box = el("div","fp-gitems" + (e.kind === "polaroid" ? " pola" : ""));
-          media.forEach(m => {
-            if (e.kind === "polaroid"){ const f = el("div","fp-pf"); f.append(pic(m)); box.append(f); }
-            else box.append(String(m.type || "").startsWith("video/") ? player(blob(m.id)) : pic(m));
-          });
-          body.append(box);
-        });
-        const d = document.querySelector(".macdlg"); if (d) d.classList.add("gwin");
+    // a group = each file in its own little window, stacked down the feed
+    const groupStack = () => {
+      const box = el("div","fp-gstack" + (e.kind === "phone" ? " tall" : e.kind === "polaroid" ? " pola" : ""));
+      media.forEach((m, i) => {
+        const w = el("div","fp-gw"); const tb = el("div","fp-gtb"); tb.append(el("span",null, `${i+1} of ${media.length}`));
+        const c = el("div","fp-gbody");
+        if (e.kind === "polaroid"){ const f = el("div","fp-pf"); f.append(pic(m)); c.append(f); }
+        else c.append(String(m.type || "").startsWith("video/") ? player(blob(m.id)) : pic(m));
+        w.append(tb, c); box.append(w);
       });
-      return b;
+      return box;
     };
     switch (e.kind){
       case "photo": case "scan": case "gif": case "phone": case "polaroid": case "video": {
-        // one file = shown right in the feed; a group = a little window you click open
-        if (media.length > 1){ a.append(groupCard()); break; }
+        // one file = shown right in the feed; a group = one little window per file, stacked downwards
+        if (media.length > 1){ a.append(groupStack()); break; }
         const m = media[0]; if (!m) break;
         const isVid = String(m.type || "").startsWith("video/");
         if (e.kind === "polaroid"){ const g = el("div","fp-pola"); const f = el("div","fp-pf"); f.append(pic(m)); g.append(f); a.append(g); }
@@ -1718,7 +1702,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     const opts = el("textarea"); opts.id = "fpOpts";
     const cap = el("input"); cap.type = "text"; cap.id = "fpCap";
     const grp = el("input"); grp.type = "checkbox"; grp.id = "fpGroup";
-    const grpRow = el("label","fp-check"); grpRow.htmlFor = "fpGroup"; grpRow.append(grp, el("span",null,"Post these together as a group (opens in its own window)"));
+    const grpRow = el("label","fp-check"); grpRow.htmlFor = "fpGroup"; grpRow.append(grp, el("span",null,"Post these together as a group"));
     const GROUP_K = ["photo","phone","polaroid","scan","gif","video"];
     const rows = {city:row("fpCity","City",city), kind:row("fpKind","Type",kind), files:row("fpFiles","Files",files), group:grpRow, url:row("fpUrl","Link",url), small:row("fpSmall","",small), text:row("fpText","",text), opts:row("fpOpts","",opts), cap:row("fpCap","Caption (optional)",cap)};
     Object.values(rows).forEach(r => f.append(r));
