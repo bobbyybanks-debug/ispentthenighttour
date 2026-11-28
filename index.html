@@ -761,7 +761,13 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
 .fp-ebox.e-instagram{max-width:420px}.fp-ebox.e-instagram iframe{height:640px}
 .fp-ebox.e-x{max-width:550px}.fp-ebox.e-x iframe{height:560px}
 .fp-ebox.e-tiktok{max-width:325px}.fp-ebox.e-tiktok iframe{height:740px}
-.fp-text{margin:0;font-size:18px;line-height:1.35;font-weight:700;overflow-wrap:anywhere}
+.fp-text{margin:0;font-size:34px;line-height:1.15;font-weight:400;overflow-wrap:anywhere;white-space:pre-line}
+.fp-text.f-type{font-size:44px;line-height:1}
+.fp-text.f-fraktur,.fp-text.f-rye{font-size:36px}
+.fpwin.sticky{max-width:460px;background:#fff7a1}
+.fpwin.sticky > .tb{background:repeating-linear-gradient(#fff7a1 0 1px,#e4d66c 1px 2px,#fff7a1 2px 3px)}
+.fpwin.sticky > .body,.fpwin.sticky .fpost{background:#fff7a1}
+.fpwin.sticky .fpost{padding:16px 18px 6px}
 .fp-quote{margin:0;padding-left:16px;border-left:3px solid var(--ink);font-size:22px;line-height:1.3;font-weight:700;overflow-wrap:anywhere}
 .fp-src{font-size:12px;color:#444}
 .fp-chat{font-family:var(--f-mono);font-size:19px;line-height:1.3;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}
@@ -1554,6 +1560,12 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     poll:{text:"Question", opts:"Options, one per line"},
     location:{small:"Place", url:"Map link (optional)"}, list:{text:"List, one item per line"}
   };
+  // text posts: big type on a Stickies note, in a mix of fonts
+  const TEXT_FONTS = [
+    ["pixel","Pixel",'"Pixelify Sans",monospace'], ["type","Typewriter","VT323,monospace"], ["elite","Worn typewriter",'"Special Elite",monospace'],
+    ["rye","Western","Rye,serif"], ["rocker","Rocker",'"New Rocker",serif'], ["fraktur","Blackletter",'"UnifrakturCook",serif'], ["clean","Clean","Geneva,Verdana,sans-serif"]
+  ];
+  const textFont = (e) => { const f = TEXT_FONTS.find(x => x[0] === e.font); if (f) return f; let h = 0; for (const c of String(e.id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return TEXT_FONTS[h % TEXT_FONTS.length]; };
   const safeUrl = (u) => { try { const x = new URL(String(u || "").trim()); return /^https?:$/.test(x.protocol) ? x.href : null; } catch { return null; } };
   const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./,""); } catch { return ""; } };
   const feedLines = (s) => String(s || "").split("\n").map(x => x.trim()).filter(Boolean);
@@ -1626,7 +1638,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
         } else if (u){ const l = out(u, "fp-linkcard"); l.append(el("b",null, hostOf(u)), el("span","fp-host","open ↗")); a.append(l); }
         break;
       }
-      case "text": a.append(el("p","fp-text", e.text || "")); break;
+      case "text": { const f = textFont(e); const t = el("p","fp-text f-" + f[0], e.text || ""); t.style.fontFamily = f[2]; a.append(t); break; }
       case "quote": a.append(el("blockquote","fp-quote", e.text || "")); if (e.small) a.append(el("div","fp-src","— " + e.small)); break;
       case "link": { const u = safeUrl(e.url); if (u){ const l = out(u, "fp-linkcard"); l.append(el("b",null, e.small || hostOf(u)), el("span","fp-host", hostOf(u) + " ↗")); a.append(l); } break; }
       case "chat": {
@@ -1665,7 +1677,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     // every post is its own little window with red / yellow / green buttons (added by upgradeTitleBar)
     const bleed = ["photo","scan","gif","phone","polaroid","video","youtube"].includes(e.kind);
     if (bleed) a.classList.add("bleed");
-    const W = mkWin("", null, null, "fpwin" + (e.kind === "phone" ? " tall" : e.kind === "polaroid" ? " pola" : ""));
+    const W = mkWin("", null, null, "fpwin" + (e.kind === "phone" ? " tall" : e.kind === "polaroid" ? " pola" : e.kind === "text" ? " sticky" : ""));
     W.w.id = "post-" + e.id;
     W.w.querySelectorAll(".tb > button.box").forEach(b => b.remove());   // red closes it, green expands it (View > Show All Windows brings closed ones back)
     W.body.append(a);
@@ -1699,12 +1711,15 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     const text = el("textarea"); text.id = "fpText";
     const opts = el("textarea"); opts.id = "fpOpts";
     const cap = el("input"); cap.type = "text"; cap.id = "fpCap";
-    const rows = {city:row("fpCity","City",city), kind:row("fpKind","Type",kind), files:row("fpFiles","Files",files), url:row("fpUrl","Link",url), small:row("fpSmall","",small), text:row("fpText","",text), opts:row("fpOpts","",opts), cap:row("fpCap","Caption (optional)",cap)};
+    const font = el("select"); font.id = "fpFont";
+    [["","Mix it up"]].concat(TEXT_FONTS.map(f => [f[0], f[1]])).forEach(([v,l]) => { const o = el("option",null,l); o.value = v; font.append(o); });
+    const rows = {city:row("fpCity","City",city), kind:row("fpKind","Type",kind), files:row("fpFiles","Files",files), url:row("fpUrl","Link",url), small:row("fpSmall","",small), text:row("fpText","",text), font:row("fpFont","Font",font), opts:row("fpOpts","",opts), cap:row("fpCap","Caption (optional)",cap)};
     Object.values(rows).forEach(r => f.append(r));
     const act = el("div","actions"); const st = el("span","status"); st.setAttribute("role","status"); const go = el("button","btn def","Post"); go.type = "submit"; act.append(st, go); f.append(act);
     const sync = () => {
       const k = kind.value, spec = FEED_F[k] || {};
       rows.files.hidden = !spec.files; files.accept = (FEED_KINDS.find(x => x[0] === k) || [])[2] || "";
+      rows.font.hidden = k !== "text";
       ["url","small","text","opts"].forEach(nm => { rows[nm].hidden = !spec[nm]; if (spec[nm]) rows[nm].querySelector(".fp-lab").textContent = spec[nm]; });
     };
     kind.addEventListener("change", () => { sync(); st.textContent = ""; }); files.addEventListener("change", sync); sync();
@@ -1739,6 +1754,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
           if (spec.url && url.value.trim()) e.url = url.value.trim();
           if (spec.small && small.value.trim()) e.small = small.value.trim();
           if (spec.text) e.text = text.value.trim();
+          if (k === "text" && font.value) e.font = font.value;
           if (spec.opts && opts.value.trim()) e.opts = opts.value.trim();
           if (cap.value.trim()) e.caption = cap.value.trim();
           if (settings.approval && !isOwnerV) e.pending = true;
