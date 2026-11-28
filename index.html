@@ -720,10 +720,18 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
 @keyframes fall{to{transform:translate(var(--dx),24px) scale(.3);opacity:0}}
 @media (prefers-reduced-motion:reduce){.blink,.haz{animation:none}.marq .track{animation:none;padding-left:0;white-space:normal}.marq{white-space:normal}}
 /* city post feed */
-.feedbody{background:var(--paper)}
+.feedbody{background:var(--plat)}
 .float .feedbody{max-height:min(74vh,860px);overflow-y:auto}
-.fpost{position:relative;display:flex;flex-direction:column;gap:10px;padding:20px 0;border-bottom:1px dotted var(--ink)}
-.fpost:last-child{border-bottom:0}
+.fpwin{margin:0 0 28px}
+.fpwin.tall{max-width:380px}
+.fpwin.pola{max-width:340px}
+.fpwin > .body{margin:0;padding:0;border:0;box-shadow:none;background:var(--paper)}
+.fpost{position:relative;display:flex;flex-direction:column;gap:10px;padding:14px}
+.fpost.bleed{padding:0;gap:0}
+.fpost.bleed > .fp-cap,.fpost.bleed > .fp-nocap,.fpost.bleed > .fp-edit,.fpost.bleed > .adm-badge{margin:8px 10px}
+.fpost.bleed > .fp-nocap{margin:0;height:20px}
+.fpost.bleed .fp-media > img,.fpost.bleed .fp-media > video,.fpost.bleed .fp-vid video{border:0}
+.fpost.bleed .fp-pf{width:100%}
 .fpost img,.fpost video{display:block;max-width:100%}
 .fp-media{display:grid;gap:8px;position:relative}
 .fp-media.n1{grid-template-columns:1fr}
@@ -777,7 +785,6 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
 .fp-compose label{display:flex;flex-direction:column;gap:4px}
 .fp-compose label[hidden]{display:none}
 .fp-compose select{font:inherit;min-height:32px}
-.fp-media.one-tall > img,.fp-media.one-tall > video{max-width:360px}
 </style>
 </head>
 <body>
@@ -1655,7 +1662,14 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
         a.append(r);
       }
     }
-    return a;
+    // every post is its own little window with red / yellow / green buttons (added by upgradeTitleBar)
+    const bleed = ["photo","scan","gif","phone","polaroid","video","youtube"].includes(e.kind);
+    if (bleed) a.classList.add("bleed");
+    const W = mkWin("", null, null, "fpwin" + (e.kind === "phone" ? " tall" : e.kind === "polaroid" ? " pola" : ""));
+    W.w.id = "post-" + e.id;
+    W.w.querySelectorAll(".tb > button.box").forEach(b => b.remove());   // red closes it, green expands it (View > Show All Windows brings closed ones back)
+    W.body.append(a);
+    return W.w;
   }
   function feedWin(p, id, feed){
     const cityLc = (p.city || "untitled").toLowerCase();
