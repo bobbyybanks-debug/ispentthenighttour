@@ -1544,14 +1544,15 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     } catch {}
     return null;
   }
-  // the city's own posts (newest first), then everything uploaded the old way (folders, recap links), one post per file
+  // in posting order, first post at the top and the latest at the bottom: uploads made the old way
+  // (folders, recap links) come first, one post per file, then the city's own posts oldest to newest
   function feedEntries(p){
-    const own = mediaList(p.feed).filter(e => e.kind).sort((a,b) => (b.postedAt || 0) - (a.postedAt || 0));
+    const own = mediaList(p.feed).filter(e => e.kind).sort((a,b) => (a.postedAt || 0) - (b.postedAt || 0));
     const old = [];
     ytList(p.videos).forEach((u,i) => old.push({id:"lv" + i, kind:"youtube", url:u, legacy:"videos"}));
     if (p.recap && typeof p.recap.id === "string") old.push({id:"lr", kind:"video", media:[p.recap]});
     [["photos","photo"],["phone","phone"],["polaroids","polaroid"]].forEach(([f,k]) => mediaList(p[f]).forEach(m => old.push({id:"l" + f + m.id, kind:k, media:[m], caption:m.caption, pending:m.pending, hidden:m.hidden, legacy:f, mid:m.id})));
-    return own.concat(old);
+    return old.concat(own);
   }
   async function setEntry(pid, eid, patch){
     const rec = postById(pid); if (!rec) return;
