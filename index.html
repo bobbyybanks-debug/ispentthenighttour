@@ -1085,7 +1085,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
   let fanSig = "";
   setInterval(() => {
     if (canEdit || !rawPosts.length) return;
-    const v = fanView(rawPosts); const sig = JSON.stringify(v.map(r => [r.id, ["photos","phone","polaroids","trash"].map(f => (r.data[f] || []).length)]));
+    const v = fanView(rawPosts); const sig = JSON.stringify(v.map(r => [r.id, isLocked(r.data), ["photos","phone","polaroids","trash","feed"].map(f => (r.data[f] || []).length)]));
     if (sig !== fanSig){ fanSig = sig; posts = v; paintNav(); paintPosts(lastState); }
   }, 60000);
   let dayKey = today0().getTime();
@@ -1188,12 +1188,26 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
   }
 
   // folders stay locked for fans until the show date (viewer's local day); you and editors can still open them
-  const isLocked = (p) => { const d = showDay(p.date); return !!d && d > today0(); };
-  function unlockText(p){
-    const d = showDay(p.date); if (!d) return "Unlocks on show day.";
-    const n = Math.round((d - today0()) / 864e5), when = shortDate(p.date);
-    return n <= 1 ? `Unlocks tomorrow (${when}).` : `Unlocks in ${n} days (${when}).`;
+  // a city opens to fans the morning after its show: 9 AM local time in that city
+  const UNLOCK_HOUR = 9;
+  const CITY_TZ = {"chicago":"America/Chicago", "brooklyn":"America/New_York", "new york":"America/New_York", "nyc":"America/New_York", "los angeles":"America/Los_Angeles", "la":"America/Los_Angeles", "miami":"America/New_York"};
+  function unlockAt(p){
+    const d = showDay(p.date); if (!d) return null;
+    const y = d.getFullYear(), m = d.getMonth(), day = d.getDate() + 1;
+    const tz = CITY_TZ[String(p.city || "").trim().toLowerCase()];
+    if (tz){
+      try {
+        const fmt = new Intl.DateTimeFormat("en-US", {timeZone:tz, hourCycle:"h23", year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit"});
+        const off = (t) => { const o = {}; fmt.formatToParts(new Date(t)).forEach(x => { o[x.type] = x.value; }); return Date.UTC(+o.year, +o.month - 1, +o.day, +o.hour, +o.minute) - t; };
+        const wall = Date.UTC(y, m, day, UNLOCK_HOUR); let t = wall - off(wall); t = wall - off(t);
+        return new Date(t);
+      } catch {}
+    }
+    return new Date(y, m, day, UNLOCK_HOUR);   // unknown city: 9 AM on the visitor's clock
   }
+  const isLocked = (p) => { const u = unlockAt(p); return !!u && Date.now() < u.getTime(); };
+  function unlockWhen(p){ const d = showDay(p.date); if (!d) return ""; const n = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1); return `${String(n.getMonth()+1).padStart(2,"0")}.${String(n.getDate()).padStart(2,"0")}`; }
+  function unlockText(p){ const w = unlockWhen(p); return w ? `Unlocks the morning after the show (${w}).` : "Unlocks the morning after the show."; }
   const visiblePosts = () => posts.filter(x => canEdit || !isLocked(x.data));
   function lockAlert(text){ const a = el("div","alert"); a.append(el("span","lockb big")); const m = el("p",null,text); m.style.margin = "6px 0 0"; a.append(m); return a; }
   function lockedWin(p, id){
@@ -1482,7 +1496,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
       const ic = el("i","ico " + it.icon);
       if (it.badge) ic.append(el("em","nbadge", String(it.badge)));
       if (it.lockedSecret) ic.append(el("span","lockb"));
-      if (it.locked){ ic.append(el("span","lockb")); b.classList.add("locked"); b.title = canEdit ? "Locked for fans until show day (you can still open it)" : unlockText(it.lockP); }
+      if (it.locked){ ic.append(el("span","lockb")); b.classList.add("locked"); b.title = canEdit ? "Locked for fans until the morning after the show (you can still open it)" : unlockText(it.lockP); }
       b.append(ic, el("span",null,it.label));
       b.addEventListener("click", () => openWin(it, true));
       icons.append(b); iconEls.set(it.key, b);
@@ -2058,11 +2072,11 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
           if (p.line) lp.append(document.createTextNode(p.line)); else lp.append(el("span","ph","[his line for this city]"));
           line.append(lp); note.append(line);
         }
-        if (lockedAll) note.append(el("p","fnote", canEdit ? `locked for fans until ${shortDate(p.date)} · you can still open everything` : `${unlockText(p).toLowerCase()} the folders open on show day.`));
+        if (lockedAll) note.append(el("p","fnote", canEdit ? `locked for fans until the morning of ${unlockWhen(p)} · you can still open everything` : unlockText(p).toLowerCase()));
         else if (isNew(p)){ const n = el("p","fnote"); n.append(el("span","new blink","NEW!!"), " fresh from the show"); note.append(n); }
         return folderWin(label, path, kids, note.childNodes.length ? note : null);
       }});
-      const lockedWin = (name) => () => { const w = mkWin(`“${name}” is locked`, pathEl(here), "locked"); w.body.append(lockAlert(`${label} opens on show day. ${unlockText(p)}`)); return w.w; };
+      const lockedWin = (name) => () => { const w = mkWin(`“${name}” is locked`, pathEl(here), "locked"); w.body.append(lockAlert(`${label} opens the morning after the show${unlockWhen(p) ? ` (${unlockWhen(p)})` : ""}.`)); return w.w; };
       const mediaFolder = (key, name, list, prefix, cls, field, width, empty) => add({key, width, build: locked ? lockedWin(name) : () => {
         const w = mkWin(`${label} ▸ ${name}`, pathEl(here), nItems(list.length));
         if (list.length) w.body.append(mediaGrid(list, prefix, cls, where(name), id, field, index, ref));
