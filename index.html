@@ -720,8 +720,14 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
 @keyframes fall{to{transform:translate(var(--dx),24px) scale(.3);opacity:0}}
 @media (prefers-reduced-motion:reduce){.blink,.haz{animation:none}.marq .track{animation:none;padding-left:0;white-space:normal}.marq{white-space:normal}}
 /* city post feed */
-.feedbody{background:var(--plat)}
-.float .feedbody{max-height:min(74vh,860px);overflow-y:auto}
+.feedbody{background:transparent}
+.win.feedwin{background:transparent!important;border:0!important;box-shadow:none!important}
+.win.feedwin > .tb,.win.feedwin > .info{display:none}
+.win.feedwin > .feedbody{margin:0;padding:0;border:0;box-shadow:none}
+.float .feedbody{max-height:calc(100vh - 60px);overflow-y:auto;scrollbar-width:none}
+.float .feedbody::-webkit-scrollbar{display:none}
+.feedbody > .line{background:var(--paper);border:1px solid var(--ink);box-shadow:2px 2px 0 rgba(0,0,0,.55);padding:10px;margin:0 0 28px}
+.feedbody > .fp-empty{background:var(--paper);border:1px solid var(--ink);padding:10px;display:inline-block}
 .fpwin{margin:0 0 28px}
 .fpwin.tall{max-width:380px}
 .fpwin.pola{max-width:340px}
@@ -1687,7 +1693,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     const cityLc = (p.city || "untitled").toLowerCase();
     const n = feed.length;
     const fw = mkWin(cityLc, [fmtDate(p.date), p.venue].filter(Boolean).join(" · "), `${n} post${n === 1 ? "" : "s"}`);
-    fw.body.classList.add("feedbody");
+    fw.body.classList.add("feedbody"); fw.w.classList.add("feedwin");   // no backdrop: the post windows float on the wallpaper
     if (p.line){
       const line = el("div","line"); line.append(miniAvatar());
       const lp = el("p"); lp.append(el("span","who","Lillenskap posted:"), document.createTextNode(p.line));
