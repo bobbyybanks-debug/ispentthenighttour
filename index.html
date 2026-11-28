@@ -777,6 +777,21 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
 .fp-compose label{display:flex;flex-direction:column;gap:4px}
 .fp-compose label[hidden]{display:none}
 .fp-compose select{font:inherit;min-height:32px}
+.fp-compose label.fp-check{flex-direction:row;align-items:center;gap:8px}
+.fp-media.one-tall > img,.fp-media.one-tall > video{max-width:360px}
+.fp-group{display:block;width:100%;max-width:480px;padding:0;margin:0 6px 6px 0;border:1px solid var(--ink);background:var(--plat);box-shadow:3px 3px 0 var(--plat),4px 4px 0 var(--ink),7px 7px 0 var(--plat),8px 8px 0 var(--ink);cursor:pointer;text-align:left;font:inherit;color:var(--ink)}
+.fp-gtb{display:flex;align-items:center;justify-content:center;height:20px;border-bottom:1px solid var(--ink);background:repeating-linear-gradient(#ddd 0 1px,#888 1px 2px,#ddd 2px 3px);font-family:var(--f-sys);font-size:12px}
+.fp-gtb span{background:var(--plat);padding:0 8px}
+.fp-gcov{display:block;position:relative;background:#fff}
+.fp-gcov img,.fp-gcov .vid{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:#222}
+.fp-gopen{position:absolute;right:8px;bottom:8px;padding:2px 8px;background:var(--ink);color:#fff;font-family:var(--f-sys);font-size:11px}
+.fp-group:hover .fp-gopen,.fp-group:focus-visible .fp-gopen{background:var(--sel)}
+.macdlg.gwin{width:min(720px,calc(100vw - 32px))}
+.macdlg.gwin .body{max-height:78vh;overflow-y:auto}
+.macdlg.gwin .actions{display:none}
+.fp-gitems{display:flex;flex-direction:column;gap:16px;padding:8px}
+.fp-gitems > img,.fp-gitems > video{display:block;width:100%;border:1px solid var(--ink);background:#bbb}
+.fp-gitems.pola{flex-direction:row;flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -1581,15 +1596,40 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
       const im = el("img"); im.src = blob(m.id); im.alt = cap; im.loading = "lazy"; return im;
     };
     const out = (u, cls) => { const l = el("a", cls); l.href = u; l.target = "_blank"; l.rel = "noopener noreferrer"; return l; };
+    const groupCard = () => {
+      const names = {photo:"photos", scan:"scans", gif:"GIFs", phone:"iPhone", polaroid:"Polaroids", video:"videos"};
+      const label = `${media.length} ${names[e.kind] || "items"}`;
+      const b = el("button","fp-group"); b.type = "button"; b.setAttribute("aria-label", `Open ${label}`);
+      const tb = el("span","fp-gtb"); tb.append(el("span",null,label));
+      const cov = el("span","fp-gcov"); const m0 = media[0];
+      if (String(m0.type || "").startsWith("video/")) cov.append(el("span","vid"));
+      else { const im = el("img"); im.src = blob(m0.id); im.alt = ""; im.loading = "lazy"; cov.append(im); }
+      cov.append(el("span","fp-gopen","open"));
+      b.append(tb, cov);
+      b.addEventListener("click", () => {
+        macDialog(label, (body) => {
+          const box = el("div","fp-gitems" + (e.kind === "polaroid" ? " pola" : ""));
+          media.forEach(m => {
+            if (e.kind === "polaroid"){ const f = el("div","fp-pf"); f.append(pic(m)); box.append(f); }
+            else box.append(String(m.type || "").startsWith("video/") ? player(blob(m.id)) : pic(m));
+          });
+          body.append(box);
+        });
+        const d = document.querySelector(".macdlg"); if (d) d.classList.add("gwin");
+      });
+      return b;
+    };
     switch (e.kind){
-      case "photo": case "scan": case "gif": {
-        const g = el("div","fp-media n" + Math.min(media.length, 4)); media.forEach(m => g.append(pic(m)));
-        if (e.kind === "gif") g.append(el("span","fp-badge","GIF"));
-        a.append(g); break;
+      case "photo": case "scan": case "gif": case "phone": case "polaroid": case "video": {
+        // one file = shown right in the feed; a group = a little window you click open
+        if (media.length > 1){ a.append(groupCard()); break; }
+        const m = media[0]; if (!m) break;
+        const isVid = String(m.type || "").startsWith("video/");
+        if (e.kind === "polaroid"){ const g = el("div","fp-pola"); const f = el("div","fp-pf"); f.append(pic(m)); g.append(f); a.append(g); }
+        else if (e.kind === "video"){ const b = el("div","fp-vid"); b.append(player(blob(m.id))); a.append(b); }
+        else { const g = el("div","fp-media n1" + (e.kind === "phone" ? " one-tall" : "")); g.append(isVid ? player(blob(m.id)) : pic(m)); if (e.kind === "gif") g.append(el("span","fp-badge","GIF")); a.append(g); }
+        break;
       }
-      case "phone": { const g = el("div","fp-media tall"); media.forEach(m => g.append(pic(m))); a.append(g); break; }
-      case "polaroid": { const g = el("div","fp-pola"); media.forEach(m => { const f = el("div","fp-pf"); f.append(pic(m)); g.append(f); }); a.append(g); break; }
-      case "video": { media.forEach(m => { const b = el("div","fp-vid"); b.append(player(blob(m.id))); a.append(b); }); break; }
       case "audio": case "voice": {
         media.forEach(m => {
           const b = el("div","fp-audio");
@@ -1677,15 +1717,18 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     const text = el("textarea"); text.id = "fpText";
     const opts = el("textarea"); opts.id = "fpOpts";
     const cap = el("input"); cap.type = "text"; cap.id = "fpCap";
-    const rows = {city:row("fpCity","City",city), kind:row("fpKind","Type",kind), files:row("fpFiles","Files",files), url:row("fpUrl","Link",url), small:row("fpSmall","",small), text:row("fpText","",text), opts:row("fpOpts","",opts), cap:row("fpCap","Caption (optional)",cap)};
+    const grp = el("input"); grp.type = "checkbox"; grp.id = "fpGroup";
+    const grpRow = el("label","fp-check"); grpRow.htmlFor = "fpGroup"; grpRow.append(grp, el("span",null,"Post these together as a group (opens in its own window)"));
+    const GROUP_K = ["photo","phone","polaroid","scan","gif","video"];
+    const rows = {city:row("fpCity","City",city), kind:row("fpKind","Type",kind), files:row("fpFiles","Files",files), group:grpRow, url:row("fpUrl","Link",url), small:row("fpSmall","",small), text:row("fpText","",text), opts:row("fpOpts","",opts), cap:row("fpCap","Caption (optional)",cap)};
     Object.values(rows).forEach(r => f.append(r));
     const act = el("div","actions"); const st = el("span","status"); st.setAttribute("role","status"); const go = el("button","btn def","Post"); go.type = "submit"; act.append(st, go); f.append(act);
     const sync = () => {
       const k = kind.value, spec = FEED_F[k] || {};
-      rows.files.hidden = !spec.files; files.accept = (FEED_KINDS.find(x => x[0] === k) || [])[2] || "";
+      rows.files.hidden = !spec.files; rows.group.hidden = !(spec.files && GROUP_K.includes(k) && files.files.length > 1); files.accept = (FEED_KINDS.find(x => x[0] === k) || [])[2] || "";
       ["url","small","text","opts"].forEach(nm => { rows[nm].hidden = !spec[nm]; if (spec[nm]) rows[nm].querySelector(".fp-lab").textContent = spec[nm]; });
     };
-    kind.addEventListener("change", () => { sync(); st.textContent = ""; }); sync();
+    kind.addEventListener("change", () => { sync(); st.textContent = ""; }); files.addEventListener("change", sync); sync();
     f.addEventListener("submit", async (ev) => {
       ev.preventDefault();
       const k = kind.value, spec = FEED_F[k] || {}, pid = city.value, rec = postById(pid);
@@ -1708,20 +1751,27 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
           const r = await assets.upload(file);
           media.push({id:r.id, type:r.contentType || file.type, name:file.name});
         }
-        const e = {id:"f" + Date.now().toString(36) + Math.random().toString(36).slice(2,8), kind:k, postedAt:Date.now(), by:me || null};
-        if (media.length) e.media = media;
-        if (spec.url && url.value.trim()) e.url = url.value.trim();
-        if (spec.small && small.value.trim()) e.small = small.value.trim();
-        if (spec.text) e.text = text.value.trim();
-        if (spec.opts && opts.value.trim()) e.opts = opts.value.trim();
-        if (cap.value.trim()) e.caption = cap.value.trim();
-        if (settings.approval && !isOwnerV) e.pending = true;
-        const cur = postById(pid) || rec; const arr = mediaList(cur.data.feed).concat([e]);
+        // each file is its own post, unless they were sent together as a group
+        const sets = !media.length ? [null] : (GROUP_K.includes(k) && grp.checked && media.length > 1) ? [media] : media.map(m => [m]);
+        const now = Date.now();
+        const made = sets.map((ms, i) => {
+          const e = {id:"f" + now.toString(36) + i.toString(36) + Math.random().toString(36).slice(2,8), kind:k, postedAt:now + i, by:me || null};
+          if (ms) e.media = ms;
+          if (spec.url && url.value.trim()) e.url = url.value.trim();
+          if (spec.small && small.value.trim()) e.small = small.value.trim();
+          if (spec.text) e.text = text.value.trim();
+          if (spec.opts && opts.value.trim()) e.opts = opts.value.trim();
+          if (cap.value.trim()) e.caption = cap.value.trim();
+          if (settings.approval && !isOwnerV) e.pending = true;
+          return e;
+        });
+        const cur = postById(pid) || rec; const arr = mediaList(cur.data.feed).concat(made);
         cur.data = {...cur.data, feed: arr};
         await upd(pid, {feed: arr, postedAt: Date.now()});
-        logAct(`posted a ${k} to ${(cur.data.city || "").toLowerCase()}`);
-        st.textContent = e.pending ? "Posted. Waiting for approval." : "Posted.";
-        [files, url, small, text, opts, cap].forEach(x => { x.value = ""; });
+        logAct(`posted ${made.length > 1 ? made.length + " " + k + " posts" : "a " + k} to ${(cur.data.city || "").toLowerCase()}`);
+        const n = made.length > 1 ? `${made.length} posts` : "Posted";
+        st.textContent = made[0].pending ? `${n === "Posted" ? "Posted" : n + " posted"}. Waiting for approval.` : (n === "Posted" ? "Posted." : `${n} posted.`);
+        [files, url, small, text, opts, cap].forEach(x => { x.value = ""; }); grp.checked = false; sync();
       } catch(err){ st.textContent = qWhy(err); }
       finally { go.disabled = false; }
     });
