@@ -736,7 +736,6 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
 .fp-badge{position:absolute;left:8px;bottom:8px;padding:1px 6px;background:var(--ink);color:#fff;font-family:var(--f-sys);font-size:11px}
 .fp-pola{display:flex;flex-wrap:wrap;gap:16px}
 .fp-pf{width:min(320px,100%)}
-.fp-gbody .fp-pf{width:100%}
 .fp-pf img,.fp-pf video{width:100%}
 .fp-vid video{width:100%}
 .fp-audio{display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid var(--ink);background:var(--plat)}
@@ -778,15 +777,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
 .fp-compose label{display:flex;flex-direction:column;gap:4px}
 .fp-compose label[hidden]{display:none}
 .fp-compose select{font:inherit;min-height:32px}
-.fp-compose label.fp-check{flex-direction:row;align-items:center;gap:8px}
 .fp-media.one-tall > img,.fp-media.one-tall > video{max-width:360px}
-.fp-gstack{display:flex;flex-direction:column;gap:36px}
-.fp-gstack.tall .fp-gw{max-width:380px}
-.fp-gstack.pola .fp-gw{align-self:flex-start}
-.fp-gw{border:1px solid var(--ink);background:var(--plat);box-shadow:2px 2px 0 rgba(0,0,0,.55)}
-.fp-gtb{display:flex;align-items:center;justify-content:center;height:20px;border-bottom:1px solid var(--ink);background:repeating-linear-gradient(#ddd 0 1px,#888 1px 2px,#ddd 2px 3px);font-family:var(--f-sys);font-size:12px}
-.fp-gbody{line-height:0}
-.fp-gbody > img,.fp-gbody > video{display:block;width:100%}
 </style>
 </head>
 <body>
@@ -1571,12 +1562,18 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
   // in posting order, first post at the top and the latest at the bottom: uploads made the old way
   // (folders, recap links) come first, one post per file, then the city's own posts oldest to newest
   function feedEntries(p){
-    const own = mediaList(p.feed).filter(e => e.kind).sort((a,b) => (a.postedAt || 0) - (b.postedAt || 0));
+    const own = mediaList(p.feed).filter(e => e.kind).sort((a,b) => (a.postedAt || 0) - (b.postedAt || 0))
+      .flatMap(e => { const ms = mediaList(e.media); return ms.length > 1 ? ms.map((m, i) => ({...e, id:e.id + "~" + i, parent:e.id, media:[m]})) : [e]; });
     const old = [];
     ytList(p.videos).forEach((u,i) => old.push({id:"lv" + i, kind:"youtube", url:u, legacy:"videos"}));
     if (p.recap && typeof p.recap.id === "string") old.push({id:"lr", kind:"video", media:[p.recap]});
     [["photos","photo"],["phone","phone"],["polaroids","polaroid"]].forEach(([f,k]) => mediaList(p[f]).forEach(m => old.push({id:"l" + f + m.id, kind:k, media:[m], caption:m.caption, pending:m.pending, hidden:m.hidden, legacy:f, mid:m.id})));
     return old.concat(own);
+  }
+  async function removePart(pid, parentId, mid){
+    const rec = postById(pid); if (!rec) return;
+    const arr = mediaList(rec.data.feed).map(e => e.id === parentId ? {...e, media: mediaList(e.media).filter(m => m.id !== mid)} : e).filter(e => !(e.id === parentId && !mediaList(e.media).length));
+    await upd(pid, {feed: arr});
   }
   async function setEntry(pid, eid, patch){
     const rec = postById(pid); if (!rec) return;
@@ -1591,22 +1588,9 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
       const im = el("img"); im.src = blob(m.id); im.alt = cap; im.loading = "lazy"; return im;
     };
     const out = (u, cls) => { const l = el("a", cls); l.href = u; l.target = "_blank"; l.rel = "noopener noreferrer"; return l; };
-    // a group = each file in its own little window, stacked down the feed
-    const groupStack = () => {
-      const box = el("div","fp-gstack" + (e.kind === "phone" ? " tall" : e.kind === "polaroid" ? " pola" : ""));
-      media.forEach((m, i) => {
-        const w = el("div","fp-gw"); const tb = el("div","fp-gtb"); tb.setAttribute("aria-hidden","true");
-        const c = el("div","fp-gbody");
-        if (e.kind === "polaroid"){ const f = el("div","fp-pf"); f.append(pic(m)); c.append(f); }
-        else c.append(String(m.type || "").startsWith("video/") ? player(blob(m.id)) : pic(m));
-        w.append(tb, c); box.append(w);
-      });
-      return box;
-    };
     switch (e.kind){
       case "photo": case "scan": case "gif": case "phone": case "polaroid": case "video": {
-        // one file = shown right in the feed; a group = one little window per file, stacked downwards
-        if (media.length > 1){ a.append(groupStack()); break; }
+        // every file is its own post
         const m = media[0]; if (!m) break;
         const isVid = String(m.type || "").startsWith("video/");
         if (e.kind === "polaroid"){ const g = el("div","fp-pola"); const f = el("div","fp-pf"); f.append(pic(m)); g.append(f); a.append(g); }
@@ -1666,8 +1650,8 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
       if (bd) a.prepend(el("span","adm-badge b-" + bd, bd));
       if (db && e.id !== "lr"){
         const r = el("div","fp-edit");
-        if (e.pending && isOwnerV && !e.legacy){ const ok = el("button","btn","Approve"); ok.type = "button"; ok.addEventListener("click", () => setEntry(pid, e.id, {pending:false})); r.append(ok); }
-        r.append(trashBtn("post", () => e.legacy === "videos" ? removeFrom(pid, "videos", x => x === e.url) : e.legacy ? removeFrom(pid, e.legacy, x => x.id === e.mid) : removeFrom(pid, "feed", x => x.id === e.id)));
+        if (e.pending && isOwnerV && !e.legacy){ const ok = el("button","btn","Approve"); ok.type = "button"; ok.addEventListener("click", () => setEntry(pid, e.parent || e.id, {pending:false})); r.append(ok); }
+        r.append(trashBtn("post", () => e.legacy === "videos" ? removeFrom(pid, "videos", x => x === e.url) : e.legacy ? removeFrom(pid, e.legacy, x => x.id === e.mid) : e.parent ? removePart(pid, e.parent, (media[0] || {}).id) : removeFrom(pid, "feed", x => x.id === e.id)));
         a.append(r);
       }
     }
@@ -1701,15 +1685,12 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     const text = el("textarea"); text.id = "fpText";
     const opts = el("textarea"); opts.id = "fpOpts";
     const cap = el("input"); cap.type = "text"; cap.id = "fpCap";
-    const grp = el("input"); grp.type = "checkbox"; grp.id = "fpGroup";
-    const grpRow = el("label","fp-check"); grpRow.htmlFor = "fpGroup"; grpRow.append(grp, el("span",null,"Post these together as a group"));
-    const GROUP_K = ["photo","phone","polaroid","scan","gif","video"];
-    const rows = {city:row("fpCity","City",city), kind:row("fpKind","Type",kind), files:row("fpFiles","Files",files), group:grpRow, url:row("fpUrl","Link",url), small:row("fpSmall","",small), text:row("fpText","",text), opts:row("fpOpts","",opts), cap:row("fpCap","Caption (optional)",cap)};
+    const rows = {city:row("fpCity","City",city), kind:row("fpKind","Type",kind), files:row("fpFiles","Files",files), url:row("fpUrl","Link",url), small:row("fpSmall","",small), text:row("fpText","",text), opts:row("fpOpts","",opts), cap:row("fpCap","Caption (optional)",cap)};
     Object.values(rows).forEach(r => f.append(r));
     const act = el("div","actions"); const st = el("span","status"); st.setAttribute("role","status"); const go = el("button","btn def","Post"); go.type = "submit"; act.append(st, go); f.append(act);
     const sync = () => {
       const k = kind.value, spec = FEED_F[k] || {};
-      rows.files.hidden = !spec.files; rows.group.hidden = !(spec.files && GROUP_K.includes(k) && files.files.length > 1); files.accept = (FEED_KINDS.find(x => x[0] === k) || [])[2] || "";
+      rows.files.hidden = !spec.files; files.accept = (FEED_KINDS.find(x => x[0] === k) || [])[2] || "";
       ["url","small","text","opts"].forEach(nm => { rows[nm].hidden = !spec[nm]; if (spec[nm]) rows[nm].querySelector(".fp-lab").textContent = spec[nm]; });
     };
     kind.addEventListener("change", () => { sync(); st.textContent = ""; }); files.addEventListener("change", sync); sync();
@@ -1735,8 +1716,8 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
           const r = await assets.upload(file);
           media.push({id:r.id, type:r.contentType || file.type, name:file.name});
         }
-        // each file is its own post, unless they were sent together as a group
-        const sets = !media.length ? [null] : (GROUP_K.includes(k) && grp.checked && media.length > 1) ? [media] : media.map(m => [m]);
+        // each file is its own post
+        const sets = !media.length ? [null] : media.map(m => [m]);
         const now = Date.now();
         const made = sets.map((ms, i) => {
           const e = {id:"f" + now.toString(36) + i.toString(36) + Math.random().toString(36).slice(2,8), kind:k, postedAt:now + i, by:me || null};
@@ -1755,7 +1736,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
         logAct(`posted ${made.length > 1 ? made.length + " " + k + " posts" : "a " + k} to ${(cur.data.city || "").toLowerCase()}`);
         const n = made.length > 1 ? `${made.length} posts` : "Posted";
         st.textContent = made[0].pending ? `${n === "Posted" ? "Posted" : n + " posted"}. Waiting for approval.` : (n === "Posted" ? "Posted." : `${n} posted.`);
-        [files, url, small, text, opts, cap].forEach(x => { x.value = ""; }); grp.checked = false; sync();
+        [files, url, small, text, opts, cap].forEach(x => { x.value = ""; }); sync();
       } catch(err){ st.textContent = qWhy(err); }
       finally { go.disabled = false; }
     });
