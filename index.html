@@ -723,6 +723,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
 .feedbody{background:transparent}
 .win.feedwin{background:transparent!important;border:0!important;box-shadow:none!important}
 .win.feedwin > .tb,.win.feedwin > .info{display:none}
+@media (max-width:720px){.carea .win.feedwin > .tb{display:flex}}
 .win.feedwin > .feedbody{margin:0;padding:0;border:0;box-shadow:none}
 .feedbody > .line{background:var(--paper);border:1px solid var(--ink);box-shadow:2px 2px 0 rgba(0,0,0,.55);padding:10px;margin:0 0 28px}
 .feedbody > .fp-empty{background:var(--paper);border:1px solid var(--ink);padding:10px;display:inline-block}
@@ -1746,7 +1747,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
   }
   /* free-form board (desktop): every post window sits where it was dropped, like windows on a real desktop.
      Saved per city as board[postId] = {x, y, s, z} measured on a 1180px-wide board; posts nobody placed yet
-     land scattered at the top, newest first. Phones keep the simple stack. */
+     land scattered at the top, newest first. Phones get their own scatter sized for a small screen. */
   const BOARD_REF = 1180;
   const clampS = (v) => Math.max(0.25, Math.min(2.5, +v || 1));
   const baseW = (w) => w.classList.contains("tall") ? 380 : w.classList.contains("pola") ? 340 : w.classList.contains("sticky") ? 460 : 680;
@@ -1756,17 +1757,42 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     const pos = {};
     let raf = 0, topZ = 1;
     const on = () => floatMode();
-    const put = (w, v, f) => {
+    const put = (w, v, f, keep = true) => {
       const sc = clampS(v.s) * f;
       w.style.position = "absolute"; w.style.margin = "0"; w.style.width = baseW(w) + "px";
       w.style.zoom = String(sc); w.style.left = (v.x * f / sc) + "px"; w.style.top = (v.y * f / sc) + "px";
       w.style.zIndex = String(v.z || 1); topZ = Math.max(topZ, v.z || 1);
-      pos[w.dataset.eid] = v;
+      if (keep) pos[w.dataset.eid] = v;
     };
-    const clear = (w) => { ["position","margin","width","zoom","left","top","zIndex"].forEach(k => w.style[k] = ""); };
+    // phones: their own scatter sized for a small screen (big / side-by-side pairs / staggered), newest at the top
+    function phoneLayout(){
+      board.classList.add("free");
+      // the posts open full-screen on a phone: put the city wallpaper behind them instead of the page
+      const fl = board.closest(".float");
+      if (fl){ const cs = getComputedStyle(document.body); [["background-color",cs.backgroundColor],["background-image",cs.backgroundImage],["background-size",cs.backgroundSize],["background-repeat",cs.backgroundRepeat],["background-position",cs.backgroundPosition],["background-attachment","scroll"]].forEach(([k,v]) => fl.style.setProperty(k, v, "important")); }
+      const BW = board.clientWidth || 360, gap = 18, pad = 4;
+      const P = ["L.86","pair","R.76","L.70","pair","R.84"];
+      const list = wins.slice().reverse();
+      let y = 0, i = 0, slot = 0, z = list.length + 1;
+      const place = (w, tw, x, yy) => { const bw = baseW(w); const sc = clampS(tw / bw); put(w, {x, y: yy, s: sc, z: z--}, 1, false); return yy + w.getBoundingClientRect().height; };
+      while (i < list.length){
+        const t = P[slot++ % P.length];
+        if (t === "pair" && i + 1 < list.length){
+          const tw = Math.round(BW * 0.49);
+          const b1 = place(list[i], tw, pad, y), b2 = place(list[i + 1], tw, BW - tw - pad, y + 28);
+          y = Math.max(b1, b2) + gap; i += 2; continue;
+        }
+        if (t === "pair") continue;
+        const w = list[i]; let tw = Math.round(BW * +t.slice(1)); if (baseW(w) < 680) tw = Math.round(tw * 0.85);
+        const x = t[0] === "L" ? pad + (slot % 3) * 6 : BW - tw - pad - (slot % 3) * 6;
+        y = place(w, tw, Math.max(0, x), y) + gap; i++;
+      }
+      board.style.height = Math.round(y + 30) + "px";
+    }
     function layout(){
       raf = 0;
-      if (!on()){ board.classList.remove("free"); board.style.height = ""; wins.forEach(clear); return; }
+      if (!on()){ phoneLayout(); return; }
+      { const fl = board.closest(".float"); if (fl) ["background-color","background-image","background-size","background-repeat","background-position","background-attachment"].forEach(k => fl.style.removeProperty(k)); }
       board.classList.add("free");
       const BW = board.clientWidth || BOARD_REF, f = BW / BOARD_REF;
       const hOf = (w) => w.getBoundingClientRect().height / f;
