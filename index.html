@@ -790,6 +790,8 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
 .fp-nocap{height:20px}
 .fp-edit{display:flex;gap:8px;align-items:center}
 .fp-edit{flex-wrap:wrap}
+.fboard{position:relative}
+.fboard.free > .fpwin{margin:0}
 .fp-lay{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font:12px var(--f-sys)}
 .fp-lay .fp-nb{padding:2px 8px;min-width:0}
 .fp-lread{min-width:38px;text-align:center}
@@ -1110,7 +1112,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
   let fanSig = "";
   setInterval(() => {
     if (canEdit || !rawPosts.length) return;
-    const v = fanView(rawPosts); const sig = JSON.stringify(v.map(r => [r.id, isLocked(r.data), ["photos","phone","polaroids","trash","feed"].map(f => (r.data[f] || []).length), JSON.stringify(r.data.layout || null)]));
+    const v = fanView(rawPosts); const sig = JSON.stringify(v.map(r => [r.id, isLocked(r.data), ["photos","phone","polaroids","trash","feed"].map(f => (r.data[f] || []).length), JSON.stringify(r.data.board || null)]));
     if (sig !== fanSig){ fanSig = sig; posts = v; paintNav(); paintPosts(lastState); }
   }, 60000);
   let dayKey = today0().getTime();
@@ -1723,46 +1725,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     W.w.id = "post-" + e.id;
     W.w.querySelectorAll(".tb > button.box").forEach(b => b.remove());   // red closes it, green expands it (View > Show All Windows brings closed ones back)
     W.body.append(a);
-    // size + position set from the admin site: p.layout[postId] = {s: scale, x: nudge px, y: extra space above px}
-    const clampS = (v) => Math.max(0.3, Math.min(2.5, v || 1));
-    let L = Object.assign({s:1, x:0, y:0}, (p.layout && p.layout[e.id]) || {});
-    const lay = () => { const sc = clampS(L.s); W.w.style.zoom = sc === 1 ? "" : String(sc); W.w.style.position = "relative"; W.w.style.left = ((+L.x || 0) / sc) + "px"; W.w.style.marginTop = ((+L.y || 0) / sc) + "px"; };
-    if (p.layout && p.layout[e.id]) lay();
-    if (canEdit && db){
-      W.w.classList.add("fpadm");
-      const tb = W.w.querySelector(".tb");
-      const save = async (reset) => {
-        const rec = postById(pid); if (!rec) return;
-        const all = Object.assign({}, rec.data.layout || {});
-        if (reset) delete all[e.id]; else all[e.id] = {s: Math.round(clampS(L.s) * 100) / 100, x: Math.round(+L.x || 0), y: Math.round(+L.y || 0)};
-        try { await upd(pid, {layout: all}); } catch {}
-      };
-      const read = el("span","fp-lread");
-      const show = () => { read.textContent = Math.round(clampS(L.s) * 100) + "%"; };
-      const nudge = (label, aria, fn) => { const b = el("button","btn fp-nb", label); b.type = "button"; b.title = aria; b.setAttribute("aria-label", aria); b.addEventListener("click", () => { fn(); lay(); show(); save(); }); return b; };
-      const grp = el("div","fp-lay");
-      grp.append(el("span","fp-lab","Layout"),
-        nudge("−","Smaller",() => { L.s = clampS((+L.s || 1) - 0.1); }), read, nudge("+","Bigger",() => { L.s = clampS((+L.s || 1) + 0.1); }),
-        nudge("◀","Move left",() => { L.x = (+L.x || 0) - 20; }), nudge("▶","Move right",() => { L.x = (+L.x || 0) + 20; }),
-        nudge("▲","Less space above",() => { L.y = (+L.y || 0) - 20; }), nudge("▼","More space above",() => { L.y = (+L.y || 0) + 20; }),
-        nudge("Reset","Reset size and position",() => { L = {s:1, x:0, y:0}; save(true); }));
-      show();
-      let er = a.querySelector(".fp-edit"); if (!er){ er = el("div","fp-edit"); a.append(er); }
-      er.append(grp);
-      // drag the title bar to move, drag the corner to resize
-      const drag = (target, onMove) => target.addEventListener("pointerdown", (ev) => {
-        if (ev.button !== 0 || ev.target.closest(".lights")) return;
-        ev.preventDefault(); ev.stopPropagation();
-        const sx = ev.clientX, sy = ev.clientY, s0 = clampS(L.s), x0 = +L.x || 0, y0 = +L.y || 0, w0 = W.w.getBoundingClientRect().width;
-        target.setPointerCapture && target.setPointerCapture(ev.pointerId);
-        const mv = (m) => { onMove({dx: m.clientX - sx, dy: m.clientY - sy, s0, x0, y0, w0}); lay(); show(); };
-        const up = () => { target.removeEventListener("pointermove", mv); target.removeEventListener("pointerup", up); target.removeEventListener("pointercancel", up); save(); };
-        target.addEventListener("pointermove", mv); target.addEventListener("pointerup", up); target.addEventListener("pointercancel", up);
-      });
-      if (tb) drag(tb, (d) => { L.x = d.x0 + d.dx; L.y = d.y0 + d.dy; });
-      const rs = el("i","fp-rs"); rs.title = "Drag to resize"; W.w.append(rs);
-      drag(rs, (d) => { L.s = clampS(d.s0 * (d.w0 + d.dx) / d.w0); });
-    }
+    W.w.dataset.eid = e.id;
     return W.w;
   }
   function feedWin(p, id, feed){
@@ -1776,8 +1739,102 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
       line.append(lp); fw.body.append(line);
     }
     if (!n) fw.body.append(el("p","fp-empty","No posts yet."));
-    feed.forEach(e => fw.body.append(feedPost(e, p, id)));
+    const board = el("div","fboard"); fw.body.append(board);
+    feed.forEach(e => board.append(feedPost(e, p, id)));
+    if (n) freeBoard(board, p, id);
     return fw.w;
+  }
+  /* free-form board (desktop): every post window sits where it was dropped, like windows on a real desktop.
+     Saved per city as board[postId] = {x, y, s, z} measured on a 1180px-wide board; posts nobody placed yet
+     land scattered at the top, newest first. Phones keep the simple stack. */
+  const BOARD_REF = 1180;
+  const clampS = (v) => Math.max(0.25, Math.min(2.5, +v || 1));
+  const baseW = (w) => w.classList.contains("tall") ? 380 : w.classList.contains("pola") ? 340 : w.classList.contains("sticky") ? 460 : 680;
+  function freeBoard(board, p, pid){
+    const wins = [...board.children].filter(x => x.classList.contains("fpwin"));
+    let saved = Object.assign({}, p.board || {});
+    const pos = {};
+    let raf = 0, topZ = 1;
+    const on = () => floatMode();
+    const put = (w, v, f) => {
+      const sc = clampS(v.s) * f;
+      w.style.position = "absolute"; w.style.margin = "0"; w.style.width = baseW(w) + "px";
+      w.style.zoom = String(sc); w.style.left = (v.x * f / sc) + "px"; w.style.top = (v.y * f / sc) + "px";
+      w.style.zIndex = String(v.z || 1); topZ = Math.max(topZ, v.z || 1);
+      pos[w.dataset.eid] = v;
+    };
+    const clear = (w) => { ["position","margin","width","zoom","left","top","zIndex"].forEach(k => w.style[k] = ""); };
+    function layout(){
+      raf = 0;
+      if (!on()){ board.classList.remove("free"); board.style.height = ""; wins.forEach(clear); return; }
+      board.classList.add("free");
+      const BW = board.clientWidth || BOARD_REF, f = BW / BOARD_REF;
+      const hOf = (w) => w.getBoundingClientRect().height / f;
+      // posts nobody has placed yet land at the TOP, newest first (like a blog); placed posts shift down below them
+      const cols = Math.max(2, Math.min(3, Math.floor(BW / 340))), colW = BOARD_REF / cols;
+      const colB = Array(cols).fill(0);
+      const JX = [10,60,0,40,25,70,5], JY = [0,45,15,60,25,10,50];
+      let k = 0;
+      wins.slice().reverse().forEach(w => {
+        if (saved[w.dataset.eid]) return;
+        const c = colB.indexOf(Math.min(...colB));
+        let tw = colW * (0.74 + 0.18 * (((k * 37) % 10) / 10));
+        if (baseW(w) < 680) tw *= 0.72;
+        const sc = clampS(tw / baseW(w));
+        const x = Math.max(0, Math.min(c * colW + JX[k % 7], BOARD_REF - tw - 10)), y = colB[c] + JY[k % 7];
+        put(w, {x, y, s: sc, z: 1}, f);
+        colB[c] = y + hOf(w) + 30; k++;
+      });
+      const off = k ? Math.max(...colB) + 20 : 0;
+      wins.forEach(w => { const v = saved[w.dataset.eid]; if (v) put(w, Object.assign({}, v, {y: v.y + off}), f); });
+      let maxB = 0;
+      wins.forEach(w => { const v = pos[w.dataset.eid]; if (v) maxB = Math.max(maxB, v.y + hOf(w)); });
+      board.style.height = Math.round(maxB * f + 40) + "px";
+    }
+    const later = () => { if (!raf) raf = requestAnimationFrame(layout); };
+    if (window.ResizeObserver){ const ro = new ResizeObserver(later); wins.forEach(w => ro.observe(w)); ro.observe(board); }
+    addEventListener("resize", later);
+    requestAnimationFrame(layout);
+    // click a window to bring it to the front (just for you, not saved)
+    wins.forEach(w => w.addEventListener("pointerdown", () => { if (on()) w.style.zIndex = String(++topZ); }));
+
+    if (!(canEdit && db)) return;
+    const rnd = (v) => ({x: Math.round(v.x), y: Math.round(v.y), s: Math.round(clampS(v.s) * 100) / 100, z: v.z || 1});
+    const freeze = () => { const out = {}; wins.forEach(w => { const id = w.dataset.eid; if (pos[id]) out[id] = rnd(pos[id]); }); return out; };
+    const save = async (patch) => {
+      const rec = postById(pid); if (!rec) return;
+      const all = Object.assign({}, rec.data.board || {}, patch);
+      Object.keys(all).forEach(k => { if (all[k] === null) delete all[k]; });
+      saved = all;
+      try { await upd(pid, {board: all}); } catch {}
+    };
+    wins.forEach(w => {
+      const eid = w.dataset.eid; w.classList.add("fpadm");
+      const drag = (target, calc) => target.addEventListener("pointerdown", (ev) => {
+        if (!on() || ev.button !== 0 || ev.target.closest(".lights")) return;
+        ev.preventDefault(); ev.stopPropagation();
+        const f = (board.clientWidth || BOARD_REF) / BOARD_REF, p0 = Object.assign({}, pos[eid]), z = ++topZ;
+        const sx = ev.clientX, sy = ev.clientY, w0 = baseW(w) * clampS(p0.s);
+        let cur = Object.assign({}, p0, {z});
+        if (target.setPointerCapture) target.setPointerCapture(ev.pointerId);
+        const mv = (m) => { cur = Object.assign(calc(p0, (m.clientX - sx) / f, (m.clientY - sy) / f, w0), {z}); put(w, cur, f); };
+        const up = () => { target.removeEventListener("pointermove", mv); target.removeEventListener("pointerup", up); target.removeEventListener("pointercancel", up); const patch = freeze(); patch[eid] = rnd(cur); save(patch); };
+        target.addEventListener("pointermove", mv); target.addEventListener("pointerup", up); target.addEventListener("pointercancel", up);
+      });
+      const tb = w.querySelector(".tb");
+      if (tb) drag(tb, (p0, dx, dy) => Object.assign({}, p0, {x: Math.max(-20, Math.min(BOARD_REF - 60, p0.x + dx)), y: Math.max(0, p0.y + dy)}));
+      const rs = el("i","fp-rs"); rs.title = "Drag to resize"; w.append(rs);
+      drag(rs, (p0, dx, dy, w0) => Object.assign({}, p0, {s: clampS(p0.s * (w0 + dx) / w0)}));
+      // buttons for fine steps
+      const a = w.querySelector(".fpost"); if (!a) return;
+      let er = a.querySelector(".fp-edit"); if (!er){ er = el("div","fp-edit"); a.append(er); }
+      const btn = (label, aria, fn) => { const b = el("button","btn fp-nb", label); b.type = "button"; b.title = aria; b.setAttribute("aria-label", aria); b.addEventListener("click", fn); return b; };
+      const step = (d) => () => { const patch = freeze(); patch[eid] = rnd(Object.assign({}, pos[eid], {s: clampS(pos[eid].s + d)})); save(patch); };
+      const grp = el("div","fp-lay");
+      grp.append(el("span","fp-lab","Size"), btn("−","Smaller", step(-0.1)), btn("+","Bigger", step(0.1)),
+        btn("Reset","Put this post back in the auto layout", () => { const patch = freeze(); patch[eid] = null; save(patch); }));
+      er.append(grp);
+    });
   }
   // crew: make one post of any type for any city
   function composer(defPid){
@@ -1863,7 +1920,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     const index = new Map(), ref = {};
     const items = [];
     const feed = feedEntries(p);
-    items.push({key:"feed", icon:"doc", label:"Posts", badge:feed.length, width:680, build(){ return feedWin(p, id, feed); }});
+    items.push({key:"feed", icon:"doc", label:"Posts", badge:feed.length, width:BOARD_REF, build(){ return feedWin(p, id, feed); }});
 
     items.push({key:"info", icon:"doc", label:`${cityLc} info`, width:520, build(){
       const tag = el("span"); tag.textContent = `${fmtDate(p.date)}${p.venue ? " · " + p.venue : ""}`;
@@ -2210,7 +2267,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
         else w.body.append(el("p","empty-trash", empty));
         return w.w;
       }});
-      add({key: base + "/posts", width:680, build: locked ? lockedWin("Posts") : () => feedWin(p, id, feed)});
+      add({key: base + "/posts", width:BOARD_REF, build: locked ? lockedWin("Posts") : () => feedWin(p, id, feed)});
       mediaFolder(base + "/photos", "Photos", photos, "IMG", "grid", "photos", 640, "No photos yet.");
       mediaFolder(base + "/phone", "iPhone", phone, "IMG_E", "grid tall", "phone", 540, "No iPhone pics yet.");
       mediaFolder(base + "/pola", "Polaroids", polas, "POLA", "grid pola", "polaroids", 620, "No polaroids yet.");
