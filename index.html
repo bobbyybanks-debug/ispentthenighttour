@@ -1430,6 +1430,33 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     const clampX = (x, w) => Math.max(0, Math.min(x, Math.max(0, area.clientWidth - Math.min(w, area.clientWidth))));
 
     const lockScroll = () => { document.documentElement.style.overflow = (!floatMode() && wins.size) ? "hidden" : ""; };
+    // city folder + its posts line up under the main title window AND its banners (marquee, countdown, tabs, about);
+    // the page scrolls through them, and a spacer in the page makes room so nothing overlaps
+    const isStackWin = (k) => !!opts.finder && floatMode() && /^c:[^/]+(\/posts)?$/.test(k);
+    let stackRO = null;
+    function stackObserve(w){
+      if (!window.ResizeObserver) return;
+      if (!stackRO){ stackRO = new ResizeObserver(() => stackLayout()); const hero = document.querySelector(".hero"), stk = document.querySelector(".stack"); hero && stackRO.observe(hero); stk && stackRO.observe(stk); }
+      stackRO.observe(w);
+    }
+    function stackLayout(){
+      if (!opts.finder || !floatMode()) return;
+      const hero = document.querySelector(".hero"), postsBox = document.getElementById("posts"); if (!hero || !postsBox) return;
+      let sp = document.getElementById("feedSpacer");
+      if (!sp){ sp = el("div"); sp.id = "feedSpacer"; sp.setAttribute("aria-hidden","true"); postsBox.before(sp); }
+      const ar = area.getBoundingClientRect(), hr = hero.getBoundingClientRect();
+      const list = [...wins.entries()].filter(([k]) => isStackWin(k)).sort((x, y) => (/\/posts$/.test(x[0]) ? 1 : 0) - (/\/posts$/.test(y[0]) ? 1 : 0));
+      let y = Math.round(sp.getBoundingClientRect().top - ar.top), total = 0;
+      list.forEach(([k, w]) => {
+        const h = w.offsetHeight; if (!h) return;
+        if (!(st.dragged && st.dragged[k])){
+          const x = Math.round(hr.left - ar.left + (hr.width - w.offsetWidth) / 2);
+          w.style.left = Math.max(0, x) + "px"; w.style.top = y + "px"; st.pos[k] = {x, y};
+        }
+        y += h + 28; total += h + 28;
+      });
+      sp.style.height = Math.max(0, total - 22) + "px"; sp.style.marginTop = total ? "0" : "-22px";
+    }
     function openWin(it, focus){
       if (!it) return;
       if (focus) st.touched = true;
@@ -1448,23 +1475,12 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
         pos = {x: Math.round((area.clientWidth - width) / 2) + popN * 22, y: Math.max(0, Math.round(-ar.top + 64)) + popN * 22};
         st.pos[it.key] = pos;
       }
-      if (opts.finder && floatMode() && /\/posts$/.test(it.key)){
-        // the post stack sits right under the main title window, on the wallpaper; the page itself scrolls through it
-        const hero = document.querySelector(".hero"), ar2 = area.getBoundingClientRect();
-        if (hero){ const hr = hero.getBoundingClientRect(); pos = {x: Math.round(hr.left - ar2.left + (hr.width - width) / 2), y: Math.round(hr.bottom - ar2.top + 28)}; st.pos[it.key] = pos; }
-      }
       if (!pos){ const n = st.n++ % 7; pos = {x: 16 + n * 38, y: 12 + n * 34}; st.pos[it.key] = pos; }
       w.style.left = clampX(pos.x, width) + "px"; w.style.top = Math.max(0,pos.y) + "px";
       w.style.setProperty("--tilt", ((it.key.charCodeAt(it.key.length-1) % 5) - 2) * 0.45 + "deg");
       if (st.shade[it.key]) w.classList.add("shaded");
       area.append(w); wins.set(it.key, w); front(w);
-      if (opts.finder && floatMode() && /\/posts$/.test(it.key) && window.ResizeObserver){
-        // reserve the stack's room under the title window so the rest of the page (marquee, about) sits below the posts
-        w.style.setProperty("--tilt", "0deg");
-        const hero = document.querySelector(".hero"); let sp = document.getElementById("feedSpacer");
-        if (hero && !sp){ sp = el("div"); sp.id = "feedSpacer"; sp.setAttribute("aria-hidden","true"); hero.after(sp); }
-        if (sp) new ResizeObserver(() => { sp.style.height = (w.offsetHeight ? w.offsetHeight + 56 - 22 : 0) + "px"; sp.style.marginTop = w.offsetHeight ? "0" : "-22px"; }).observe(w);
-      }
+      if (isStackWin(it.key)){ w.style.setProperty("--tilt", "0deg"); stackObserve(w); stackLayout(); }
       if (!st.open.includes(it.key)) st.open.push(it.key);
       const ic = iconEls.get(it.key); if (ic){ ic.classList.add("isopen"); ic.setAttribute("aria-pressed","true"); }
       wire(w, it);
@@ -1493,6 +1509,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     function closeWin(k){
       const w = wins.get(k); if (!w) return;
       w.remove(); wins.delete(k); st.open = st.open.filter(x => x !== k);
+      if (isStackWin(k)) stackLayout();
       // bring the next window back to the front (on phones this is the back-stack)
       let top = null; wins.forEach(x => { if (!top || +x.style.zIndex > +top.style.zIndex) top = x; }); if (top) front(top); else if (opts.onFront) opts.onFront(null);
       lockScroll();
