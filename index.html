@@ -449,6 +449,48 @@ body[data-city="post"]{--desk:#2a2a5a;--desk-dot:#24244e;background-color:#2a2a5
 .adm-set{display:grid;gap:8px}
 .ptn-inbox{grid-column:1/-1;min-height:90px;background:repeating-linear-gradient(45deg,#ffee00 0 14px,#fff7a8 14px 28px)}
 .ptn-note{text-align:center;margin:0 0 10px}
+.pad{max-width:520px;margin:0 auto;padding-bottom:110px}
+.pad-city{width:100%;font-size:16px;margin-bottom:8px}
+.pad-msg{margin:0 0 8px;font-weight:bold}
+.pad-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.pad-tabs .btn[aria-pressed="true"]{background:#000;color:#fff}
+.pad-list{display:grid;gap:8px}
+.pad-item{display:grid;grid-template-columns:56px 1fr;gap:4px 10px;align-items:center;border:1px solid #000;background:#fff;padding:6px}
+.pad-th{position:relative;width:56px;height:56px;border:1px solid #000;background:#222;display:grid;place-items:center;overflow:hidden;color:#fff;font:700 11px var(--f-sys)}
+.pad-th img,.pad-th video{width:100%;height:100%;object-fit:cover;display:block;-webkit-user-drag:none;user-select:none}
+.pad-info{display:grid;gap:2px;min-width:0;font:13px var(--f-sys)}
+.pad-sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.75}
+.pad-act{grid-column:1/-1;display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
+.pad-more{margin-top:12px;display:flex;justify-content:center}
+.pad-fab{position:fixed;z-index:55;right:max(18px,env(safe-area-inset-right,0px));bottom:max(22px,env(safe-area-inset-bottom,0px));width:62px;height:62px;border-radius:50%;border:2px solid #000;background:linear-gradient(var(--plat-hi),var(--plat));font:700 36px/1 var(--f-sys);box-shadow:3px 3px 0 rgba(0,0,0,.5);cursor:pointer;padding:0}
+.pad-fab:active{transform:translate(2px,2px);box-shadow:1px 1px 0 rgba(0,0,0,.5)}
+.pad-sc{position:fixed;inset:0;z-index:70;margin:0;display:flex;flex-direction:column;max-width:none;width:auto;border-radius:0}
+.pad-sc > .body{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:10px}
+.pad-sc input,.pad-sc textarea,.pad-sc select{font-size:16px}
+.pad-foot{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:10px 10px max(10px,env(safe-area-inset-bottom,0px));border-top:1px solid #000;background:var(--plat)}
+.pad-st{flex:1;min-width:0;text-align:center;font:12px var(--f-sys)}
+.pad-cnt{font:13px var(--f-sys)}
+.pad-menu{display:grid;gap:8px}
+.pad-kind{font:700 17px var(--f-sys);text-align:left;padding:14px 12px;border:1px solid #000;background:linear-gradient(var(--plat-hi),var(--plat));box-shadow:inset -1px -1px 0 var(--plat-lo),2px 2px 0 rgba(0,0,0,.4);min-height:48px;cursor:pointer}
+.pad-kind:active{background:#000;color:#fff}
+.pad-add{display:block;text-align:center;font-size:16px;padding:12px;cursor:pointer}
+.sr:focus-visible + .pad-add{outline:3px solid var(--sel);outline-offset:2px}
+.pad-hint{margin:8px 0}
+.pad-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.pad-cell{position:relative;aspect-ratio:1;border:1px solid #000;background:#222;padding:0;overflow:hidden;cursor:pointer;display:grid;place-items:center;color:#fff;font:11px var(--f-sys)}
+.pad-cell img,.pad-cell video{width:100%;height:100%;object-fit:cover;display:block;-webkit-user-drag:none;user-select:none}
+.pad-cell.off img,.pad-cell.off video{opacity:.35}
+.pad-num{position:absolute;top:4px;right:4px;min-width:24px;height:24px;border-radius:12px;border:2px solid #000;background:#fff;color:#000;font:700 13px/20px var(--f-sys);text-align:center;box-shadow:0 0 0 1px #fff}
+.pad-cell:not(.off) .pad-num,.pad-th .pad-num{background:#000;color:#fff}
+.pad-nm{word-break:break-all;padding:4px;text-align:center}
+.pad-rows{display:grid;gap:8px;margin-bottom:12px}
+.pad-row{display:grid;grid-template-columns:72px 1fr;gap:10px;align-items:center}
+.pad-row .pad-th{width:72px;height:72px}
+.pad-row input{min-width:0;width:100%}
+.pad-meta{display:grid;grid-template-columns:70px 1fr;gap:8px;align-items:center;margin-top:8px}
+.pad-form{display:grid;gap:10px}
+.pad-form label{display:grid;gap:4px}
+.pad-form textarea{min-height:90px}
 body.simple #ptnPill{display:none}
 /* single-city desktop */
 .tb button.box{padding:0;cursor:pointer}
@@ -3032,8 +3074,212 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     const nav = el("div","ptn-nav"); const v = el("a","btn","View " + (p.city||"city").toLowerCase() + " ▸"); v.href = "#" + (slug(p.city) || pid);
     if (simpleMode()){ const x = el("button","btn","Exit simple mode"); x.type = "button"; let armed = false; x.addEventListener("click", () => { if (!armed){ armed = true; x.textContent = "Tap again to exit"; setTimeout(() => { armed = false; x.textContent = "Exit simple mode"; }, 3000); return; } try { localStorage.removeItem("isptn-simple"); } catch {} applySimple(); paintPosts(lastState); }); nav.append(v, x); }
     else { const c = el("a","btn","Control Panels ▸"); c.href = "#admin"; nav.append(v, c); }
+    if (phoneMQ.matches){ nav.prepend(padBtn("◂ Post screen", "", () => { pad.old = false; paintPosts(lastState); })); }
     body.append(nav);
     root.append(w); return root;
+  }
+
+  /* ---- phone posting screen (#post on phones): dashboard, "+" type menu, numbered photo picker, optional captions ----
+     The city is picked from the tour dates (tonight's show, or the next one); the crew only touches the city row to post somewhere else. */
+  const phoneMQ = window.matchMedia("(max-width:720px)");
+  const pad = {pid:null, tab:"posts", old:false, msg:""};   // pad.pid null = automatic (from the tour dates)
+  const padAuto = () => (tonightPost() || {}).id || null;
+  const padPid = () => { const r = pad.pid && postById(pad.pid); return r ? r.id : padAuto(); };
+  const padKind = (k) => ((FEED_KINDS.find(x => x[0] === k) || [k, k])[1]).replace(/\s*\(.*\)/, "").replace(" / set", "");
+  const padFileKinds = () => FEED_KINDS.filter(x => (FEED_F[x[0]] || {}).files);
+  const padSetCity = (pid) => { pad.pid = pid === padAuto() ? null : pid; };
+  function padCitySelect(selId){
+    const s = el("select");
+    posts.slice().sort((a,b) => (showDay(a.data.date) || 0) - (showDay(b.data.date) || 0)).forEach(r => { const o = el("option",null,(r.data.city || "untitled").toLowerCase() + (r.data.date ? " · " + shortDate(r.data.date) : "")); o.value = r.id; s.append(o); });
+    s.value = selId; return s;
+  }
+  let padOv = null, padUrls = [];
+  function padClose(){ if (padOv){ padOv.remove(); padOv = null; } padUrls.forEach(u => URL.revokeObjectURL(u)); padUrls = []; }
+  function padScreen(title, build){
+    if (padOv) padOv.remove();
+    const w = el("section","win pad-sc"); w.setAttribute("role","dialog"); w.setAttribute("aria-label", title);
+    const tb = el("div","tb"); const cb = el("button","box"); cb.type = "button"; cb.setAttribute("aria-label","Close"); cb.addEventListener("click", padClose);
+    const t = el("div","ttl"); t.append(el("span",null,title)); tb.append(cb, t, el("i","box"));
+    const body = el("div","body"), foot = el("div","pad-foot");
+    w.append(tb, body, foot); document.body.append(w); padOv = w;
+    build(body, foot); return w;
+  }
+  const padBtn = (label, cls, fn) => { const b = el("button","btn" + (cls ? " " + cls : ""), label); b.type = "button"; b.addEventListener("click", fn); return b; };
+  function padMedia(file, url){
+    if (/^video\//.test(file.type)){ const v = el("video"); v.src = url; v.muted = true; v.preload = "metadata"; v.playsInline = true; return v; }
+    const im = el("img"); im.src = url; im.alt = ""; im.draggable = false;
+    im.addEventListener("error", () => { const n = el("span","pad-nm", file.name); im.replaceWith(n); });
+    return im;
+  }
+  async function padSave(pid, made, k){
+    const rec = postById(pid); if (!rec) throw {code:"gone"};
+    const arr = mediaList(rec.data.feed).concat(made);
+    rec.data = {...rec.data, feed: arr};
+    await upd(pid, {feed: arr, postedAt: Date.now()});
+    logAct(`posted ${made.length > 1 ? made.length + " " + k + " posts" : "a " + k} to ${(rec.data.city || "").toLowerCase()}`);
+  }
+  function padDone(pid, n, pending){
+    padClose(); padSetCity(pid); pad.tab = pending ? "wait" : "posts";
+    pad.msg = (n > 1 ? n + " posts" : "Posted") + (pending ? (n > 1 ? " posted" : "") + ". Waiting for approval." : (n > 1 ? " posted." : "."));
+    paintPosts(lastState);
+    setTimeout(() => { pad.msg = ""; if (currentCity() === "post" && !padOv) paintPosts(lastState); }, 4000);
+  }
+  // 1. the "+" menu
+  function padMenu(){
+    padScreen("New post", (body, foot) => {
+      const list = el("div","pad-menu");
+      FEED_KINDS.forEach(([k]) => { const b = el("button","pad-kind", padKind(k)); b.type = "button"; b.addEventListener("click", () => (FEED_F[k] || {}).files ? padPick({k, items:[], ord:[], pid:null}) : padFields(k)); list.append(b); });
+      body.append(list); foot.append(padBtn("Cancel", "", padClose));
+    });
+  }
+  // 2. numbered photo picker: the number is the order on the page, 1 on top
+  function padPick(S){
+    padScreen(padKind(S.k), (body, foot) => {
+      const inp = el("input"); inp.type = "file"; inp.multiple = true; inp.id = "padFiles"; inp.className = "sr"; inp.accept = (FEED_KINDS.find(x => x[0] === S.k) || [])[2] || "";
+      const add = el("label","btn pad-add", S.items.length ? "Add more" : "Choose from library"); add.htmlFor = "padFiles";
+      const grid = el("div","pad-grid"), cnt = el("span","pad-cnt"), nxt = padBtn("Next ▸", "def", () => padCaption(S));
+      const paint = () => {
+        grid.textContent = "";
+        S.items.forEach((it, i) => {
+          const n = S.ord.indexOf(i);
+          const c = el("button","pad-cell" + (n < 0 ? " off" : "")); c.type = "button"; c.setAttribute("aria-pressed", n >= 0 ? "true" : "false");
+          c.setAttribute("aria-label", it.file.name + (n >= 0 ? ", number " + (n + 1) : ", not picked"));
+          c.append(padMedia(it.file, it.url), el("span","pad-num", n >= 0 ? String(n + 1) : ""));
+          c.addEventListener("click", () => { const j = S.ord.indexOf(i); if (j >= 0) S.ord.splice(j, 1); else S.ord.push(i); paint(); });
+          grid.append(c);
+        });
+        cnt.textContent = S.ord.length ? `${S.ord.length} picked` : "none picked"; nxt.disabled = !S.ord.length;
+      };
+      inp.addEventListener("change", () => {
+        [...inp.files].forEach(f => {
+          if (S.items.some(x => x.file.name === f.name && x.file.size === f.size && x.file.lastModified === f.lastModified)) return;
+          const url = URL.createObjectURL(f); padUrls.push(url); S.items.push({file:f, url, cap:""}); S.ord.push(S.items.length - 1);
+        });
+        inp.value = ""; add.textContent = "Add more"; paint();
+      });
+      body.append(inp, add, el("p","hint pad-hint","Tap a photo to take it out. Tap it again to add it back last. Number 1 ends up on top."), grid);
+      foot.append(padBtn("◂ Back", "", padMenu), cnt, nxt); paint();
+    });
+  }
+  // 3. optional captions, one per photo, and the city / type rows
+  function padCaption(S){
+    padScreen("Caption", (body, foot) => {
+      const rows = el("div","pad-rows");
+      S.ord.forEach((i, n) => {
+        const it = S.items[i], r = el("div","pad-row"), th = el("div","pad-th");
+        th.append(padMedia(it.file, it.url), el("span","pad-num", String(n + 1)));
+        const c = el("input"); c.type = "text"; c.placeholder = "Caption (optional)"; c.maxLength = 300; c.value = it.cap || ""; c.setAttribute("aria-label", "Caption for number " + (n + 1));
+        c.addEventListener("input", () => { it.cap = c.value; });
+        r.append(th, c); rows.append(r);
+      });
+      const city = padCitySelect(S.pid && postById(S.pid) ? S.pid : padPid());
+      const kind = el("select"); padFileKinds().forEach(([k,l]) => { const o = el("option",null,l); o.value = k; kind.append(o); }); kind.value = S.k;
+      const row = (label, ctl) => { const l = el("label","pad-meta"); l.append(el("span","fp-lab",label), ctl); return l; };
+      body.append(rows, row("City", city), row("Type", kind));
+      const st = el("span","status pad-st"); st.setAttribute("role","status");
+      const back = padBtn("◂ Back", "", () => { S.pid = city.value; S.k = kind.value; padPick(S); });
+      const go = padBtn(S.ord.length > 1 ? `Post ${S.ord.length}` : "Post", "def", async () => {
+        const pid = city.value, k = kind.value;
+        if (!postById(pid) || !db || !assets){ st.textContent = "Pick a city."; return; }
+        go.disabled = back.disabled = true;
+        try {
+          const picks = S.ord.map(i => S.items[i]);
+          for (let n = 0; n < picks.length; n++){
+            const it = picks[n]; if (it.media) continue;   // already uploaded on an earlier try
+            st.textContent = picks.length > 1 ? `Uploading ${n + 1} of ${picks.length}…` : "Uploading…";
+            const file = /^(image|video)\//.test(it.file.type) ? await prepare(it.file) : it.file;
+            if (file.size > 50 * 1048576) throw {code:"too_large"};
+            const r = await assets.upload(file); it.media = {id:r.id, type:r.contentType || file.type, name:file.name};
+          }
+          const now = Date.now(), N = picks.length, pend = !!(settings.approval && !isOwnerV);
+          // the feed shows newest first, so number 1 gets the latest time and lands on top
+          const made = picks.map((it, n) => { const e = {id:"f" + now.toString(36) + n.toString(36) + Math.random().toString(36).slice(2,8), kind:k, postedAt:now + (N - 1 - n), by:me || null, media:[it.media]}; const c = (it.cap || "").trim(); if (c) e.caption = c; if (pend) e.pending = true; return e; });
+          st.textContent = "Saving…"; await padSave(pid, made, k); padDone(pid, N, pend);
+        } catch(err){ st.textContent = err && err.code === "gone" ? "That city was deleted." : qWhy(err); go.disabled = back.disabled = false; }
+      });
+      foot.append(back, st, go);
+    });
+  }
+  // posts with no file (link, text, quote, poll...)
+  function padFields(k){
+    const spec = FEED_F[k] || {};
+    padScreen(padKind(k), (body, foot) => {
+      const f = el("form","form pad-form"); f.setAttribute("autocomplete","off");
+      const row = (label, inp) => { const l = el("label"); l.append(el("span","fp-lab",label), inp); f.append(l); return inp; };
+      const inp = (type) => { const i = el("input"); i.type = type; return i; };
+      const url = spec.url ? row(spec.url, inp("url")) : null, small = spec.small ? row(spec.small, inp("text")) : null;
+      const text = spec.text ? row(spec.text, el("textarea")) : null, opts = spec.opts ? row(spec.opts, el("textarea")) : null;
+      let font = null; if (k === "text"){ font = el("select"); [["","Mix it up"]].concat(TEXT_FONTS.map(x => [x[0], x[1]])).forEach(([v,l]) => { const o = el("option",null,l); o.value = v; font.append(o); }); row("Font", font); }
+      const cap = row("Caption (optional)", inp("text"));
+      const city = padCitySelect(padPid()); row("City", city);
+      body.append(f);
+      const st = el("span","status pad-st"); st.setAttribute("role","status");
+      const go = padBtn("Post", "def", async () => {
+        const pid = city.value; if (!postById(pid) || !db){ st.textContent = "Pick a city."; return; }
+        const bad = (c, m) => { if (c) st.textContent = m; return c; };
+        if (bad(k === "youtube" && !isYT(url.value), "Paste a YouTube link.") || bad(["instagram","x","tiktok","link"].includes(k) && !safeUrl(url.value), "Paste the link.") || bad(spec.text && !text.value.trim(), "Write something first.") || bad(k === "poll" && feedLines(opts.value).length < 2, "Add at least two options.") || bad(k === "location" && !small.value.trim(), "Add the place.")) return;
+        go.disabled = true;
+        try {
+          const now = Date.now(), pend = !!(settings.approval && !isOwnerV), e = {id:"f" + now.toString(36) + "0" + Math.random().toString(36).slice(2,8), kind:k, postedAt:now, by:me || null};
+          if (spec.url && url.value.trim()) e.url = url.value.trim();
+          if (spec.small && small.value.trim()) e.small = small.value.trim();
+          if (spec.text) e.text = text.value.trim();
+          if (k === "text" && font.value) e.font = font.value;
+          if (spec.opts && opts.value.trim()) e.opts = opts.value.trim();
+          if (cap.value.trim()) e.caption = cap.value.trim();
+          if (pend) e.pending = true;
+          st.textContent = "Saving…"; await padSave(pid, [e], k); padDone(pid, 1, pend);
+        } catch(err){ st.textContent = err && err.code === "gone" ? "That city was deleted." : "Couldn't post. Try again."; go.disabled = false; }
+      });
+      f.addEventListener("submit", (ev) => { ev.preventDefault(); go.click(); });
+      foot.append(padBtn("◂ Back", "", padMenu), st, go);
+    });
+  }
+  // the dashboard
+  function padRow(e, pid){
+    const r = el("div","pad-item"), m = mediaList(e.media)[0], th = el("div","pad-th");
+    const t = String((m && m.type) || "");
+    if (m && /^image\//.test(t)){ const im = el("img"); im.src = blob(m.id); im.alt = ""; im.loading = "lazy"; im.draggable = false; th.append(im); }
+    else th.append(el("span","pad-gl", /^video\//.test(t) ? "▶" : (e.kind || "").slice(0,3).toUpperCase()));
+    const when = e.postedAt ? (() => { const d = new Date(e.postedAt), same = +new Date(d.getFullYear(), d.getMonth(), d.getDate()) === +today0(); return same ? d.toLocaleTimeString([], {hour:"numeric", minute:"2-digit"}) : `${String(d.getMonth()+1).padStart(2,"0")}.${String(d.getDate()).padStart(2,"0")}`; })() : "";
+    let host = ""; try { host = e.url ? hostOf(e.url) : ""; } catch {}
+    const sub = String(e.caption || e.text || e.small || host || "").replace(/\s+/g, " ").slice(0, 90);
+    const info = el("div","pad-info"); info.append(el("b",null,padKind(e.kind) + (when ? " · " + when : "")), el("span","pad-sub", sub || "no caption"));
+    const act = el("div","pad-act");
+    if (!e.legacy){
+      if (e.pending && isOwnerV) act.append(padBtn("Approve", "", () => setEntry(pid, e.parent || e.id, {pending:false})));
+      act.append(padBtn(e.hidden ? "Show" : "Hide", "", () => setEntry(pid, e.parent || e.id, {hidden: !e.hidden})));
+    }
+    act.append(trashBtn("post", () => e.legacy === "videos" ? removeFrom(pid, "videos", x => x === e.url) : e.legacy ? removeFrom(pid, e.legacy, x => x.id === e.mid) : e.parent ? removePart(pid, e.parent, (mediaList(e.media)[0] || {}).id) : removeFrom(pid, "feed", x => x.id === e.id)));
+    r.append(th, info, act); return r;
+  }
+  function padView(){
+    const root = el("div","pad");
+    const rec = postById(padPid());
+    if (!rec){ const {w, body} = staticWin("Post", null, null); body.append(el("p",null,"No cities yet. Add one in Control Panels.")); root.append(w); return root; }
+    const p = rec.data, pid = rec.id, d = showDay(p.date), t = today0();
+    const when = !d ? "" : +d === +t ? "TONIGHT" : (+d < +t ? "LAST NIGHT" : "NEXT · " + shortDate(p.date));
+    const {w, body} = staticWin("Post", (p.city || "").toLowerCase(), when);
+    const all = feedEntries(p), mine = all.slice().reverse();   // newest on top
+    const groups = {posts: mine.filter(e => !e.pending && !e.hidden), wait: mine.filter(e => e.pending), hidden: mine.filter(e => !e.pending && e.hidden)};
+    const tabs = [["posts","Posts"],["wait","Waiting for approval"],["hidden","Hidden"]].filter(([k]) => k === "posts" || groups[k].length);
+    if (!tabs.some(x => x[0] === pad.tab)) pad.tab = "posts";
+    const city = padCitySelect(pid); city.setAttribute("aria-label","City"); city.className = "pad-city";
+    city.addEventListener("change", () => { padSetCity(city.value); pad.tab = "posts"; paintPosts(lastState); });
+    body.append(city);
+    if (pad.msg) body.append(el("p","hint pad-msg", pad.msg));
+    if (tabs.length > 1){
+      const tb = el("div","pad-tabs"); tb.setAttribute("role","tablist");
+      tabs.forEach(([k,l]) => { const b = el("button","btn", `${l} (${groups[k].length})`); b.type = "button"; b.setAttribute("role","tab"); b.setAttribute("aria-pressed", pad.tab === k ? "true" : "false"); b.addEventListener("click", () => { pad.tab = k; paintPosts(lastState); }); tb.append(b); });
+      body.append(tb);
+    }
+    const list = el("div","pad-list"), rows = groups[pad.tab];
+    if (!rows.length) list.append(el("p","hint","Nothing here yet. Tap + to post."));
+    rows.forEach(e => list.append(padRow(e, pid)));
+    body.append(list);
+    const more = el("div","pad-more"); more.append(padBtn("More tools ▸", "", () => { pad.old = true; paintPosts(lastState); })); body.append(more);
+    const fab = el("button","pad-fab","+"); fab.type = "button"; fab.setAttribute("aria-label","New post"); fab.addEventListener("click", padMenu);
+    root.append(w, fab); return root;
   }
 
   // ---- upload queue
@@ -3164,8 +3410,9 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     const box = $("posts"); box.textContent = "";
     const cur = currentCity();
     { const fl = $("finderLayer"); if (fl && (cur || state !== "ready")) { fl.textContent = ""; finder = null; } }
+    if (cur !== "post"){ padClose(); pad.old = false; }
     if (cur === "post" && state === "ready"){
-      box.append(postTonightView()); return;
+      box.append(canEdit && phoneMQ.matches && !pad.old ? padView() : postTonightView()); return;
     }
     if (cur === "admin" && state === "ready" && canEdit && simpleMode()){ location.hash = "#post"; return; }
     if (cur === "admin" && state === "ready"){
