@@ -328,7 +328,7 @@ body.listview .dicon .nbadge,body.listview .dicon .lockb{display:none}
 .gi-l{font-family:var(--f-sys);font-size:12px;font-weight:700}
 .gi-box{min-height:56px;border:1px solid var(--ink);box-shadow:inset 1px 1px 0 var(--plat-lo);padding:6px;font-family:var(--f-body);font-size:13px;background:#fff}
 /* Control Panels (admin) */
-body[data-city="admin"] .hero, body[data-city="admin"] .marq, body[data-city="admin"] #countdown{display:none}
+body[data-city="admin"] .hero, body[data-city="admin"] .marq, body[data-city="admin"] #countdown, body[data-city="admin"] #cityTabs{display:none}
 body[data-city="admin"] #posts{order:1}
 body[data-city="admin"] #admin{order:2}
 body[data-city="admin"]{--desk:#4a6a6a;--desk-dot:#436060;background-color:#4f7070;background-image:radial-gradient(#476565 1px,transparent 1px);background-size:4px 4px}
@@ -491,6 +491,38 @@ body[data-city="post"]{--desk:#2a2a5a;--desk-dot:#24244e;background-color:#2a2a5
 .pad-form{display:grid;gap:10px}
 .pad-form label{display:grid;gap:4px}
 .pad-form textarea{min-height:90px}
+.dash-top{display:flex;gap:10px;align-items:flex-end;justify-content:space-between;border-bottom:1px solid #000;margin:-2px -2px 12px;padding:0 2px}
+.dash-cities{display:flex;gap:4px;flex-wrap:wrap;min-width:0}
+.dash-city{display:grid;gap:0;text-align:left;padding:6px 14px 5px;border:1px solid #000;border-bottom:0;background:var(--plat);font:13px var(--f-sys);cursor:pointer;margin-bottom:-1px;border-radius:5px 5px 0 0}
+.dash-city small{font-size:11px;opacity:.7}
+.dash-city.on{background:#fff;font-weight:bold;padding-bottom:7px}
+.dash-top > .btn{margin-bottom:5px}
+.dash-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.dash-head h2{font:400 34px/1 var(--f-west);margin:0}
+.dash-meta{font:14px var(--f-type)}
+.dash-head .btn{margin-left:auto}
+.dash-types{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;padding:8px;border:1px solid var(--plat-lo);background:#f4f4f4}
+.dash-type{font-size:14px;padding:6px 12px}
+.dash .pad-list{grid-template-columns:1fr}
+.sethub .set-wrap{display:grid;grid-template-columns:170px minmax(0,1fr);gap:16px;margin-top:10px}
+.set-nav{display:grid;gap:2px;align-content:start;border-right:1px solid var(--plat-lo);padding-right:10px}
+.set-item{text-align:left;padding:7px 10px;border:1px solid transparent;background:none;font:13px var(--f-sys);cursor:pointer}
+.set-item:hover{background:#eee}
+.set-item[aria-current="page"]{background:#000;color:#fff}
+.set-panel{min-width:0;display:grid;gap:18px;align-content:start}
+.set-h{margin:0;font:700 18px var(--f-sys);border-bottom:1px solid #000;padding-bottom:6px}
+.set-sub{display:grid;gap:10px;min-width:0}
+.set-info{display:flex;justify-content:space-between;gap:10px;font:12px var(--f-sys)}
+@media (max-width:720px){.sethub .set-wrap{grid-template-columns:1fr}.set-nav{border-right:0;border-bottom:1px solid var(--plat-lo);padding:0 0 8px;grid-template-columns:1fr 1fr}.dash-head h2{font-size:28px}}
+@media (min-width:721px){
+.pad-sc{inset:auto;top:50%;left:50%;transform:translate(-50%,-50%);width:min(680px,92vw);max-height:86vh;box-shadow:6px 6px 0 rgba(0,0,0,.5)}
+.pad-sc > .body{min-height:0}
+.pad-grid{grid-template-columns:repeat(4,1fr)}
+.pad-menu{grid-template-columns:1fr 1fr}
+.pad-item{grid-template-columns:72px 1fr auto}
+.pad-item .pad-th{width:72px;height:72px}
+.pad-act{grid-column:auto;align-self:center}
+}
 body.simple #ptnPill{display:none}
 /* single-city desktop */
 .tb button.box{padding:0;cursor:pointer}
@@ -2619,8 +2651,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     }
     if (!adminCity || !postById(adminCity)) adminCity = posts[0] ? posts[0].id : null;
     purgeOld();
-    const go = el("a","btn def ptn-go","＋ Post Tonight ▸"); go.href = "#post";
-    root.append(go, settingsWin(), overviewWin(), editorWin(), activityWin(), deletedWin(), storageWin());
+    root.append(adm.settings ? settingsHub() : dashView());
     return root;
   }
 
@@ -3124,11 +3155,12 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     paintPosts(lastState);
     setTimeout(() => { pad.msg = ""; if (currentCity() === "post" && !padOv) paintPosts(lastState); }, 4000);
   }
+  const padStart = (k) => (FEED_F[k] || {}).files ? padPick({k, items:[], ord:[], pid:null}) : padFields(k);
   // 1. the "+" menu
   function padMenu(){
     padScreen("New post", (body, foot) => {
       const list = el("div","pad-menu");
-      FEED_KINDS.forEach(([k]) => { const b = el("button","pad-kind", padKind(k)); b.type = "button"; b.addEventListener("click", () => (FEED_F[k] || {}).files ? padPick({k, items:[], ord:[], pid:null}) : padFields(k)); list.append(b); });
+      FEED_KINDS.forEach(([k]) => { const b = el("button","pad-kind", padKind(k)); b.type = "button"; b.addEventListener("click", () => padStart(k)); list.append(b); });
       body.append(list); foot.append(padBtn("Cancel", "", padClose));
     });
   }
@@ -3244,14 +3276,39 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     const when = e.postedAt ? (() => { const d = new Date(e.postedAt), same = +new Date(d.getFullYear(), d.getMonth(), d.getDate()) === +today0(); return same ? d.toLocaleTimeString([], {hour:"numeric", minute:"2-digit"}) : `${String(d.getMonth()+1).padStart(2,"0")}.${String(d.getDate()).padStart(2,"0")}`; })() : "";
     let host = ""; try { host = e.url ? hostOf(e.url) : ""; } catch {}
     const sub = String(e.caption || e.text || e.small || host || "").replace(/\s+/g, " ").slice(0, 90);
-    const info = el("div","pad-info"); info.append(el("b",null,padKind(e.kind) + (when ? " · " + when : "")), el("span","pad-sub", sub || "no caption"));
+    const subEl = el("span","pad-sub", sub || "no caption");
+    const info = el("div","pad-info"); info.append(el("b",null,padKind(e.kind) + (when ? " · " + when : "")), subEl);
     const act = el("div","pad-act");
+    const edit = () => {
+      const i = el("input"); i.type = "text"; i.value = e.caption || ""; i.maxLength = 300; i.placeholder = "Caption (optional)"; i.setAttribute("aria-label","Caption");
+      const sv = padBtn("Save", "def", async () => { sv.disabled = true; try { await setEntry(pid, e.parent || e.id, {caption: i.value.trim()}); logAct("edited a caption"); } catch { sv.disabled = false; sv.textContent = "failed"; } });
+      i.addEventListener("keydown", (ev) => { if (ev.key === "Enter") sv.click(); if (ev.key === "Escape") paintPosts(lastState); });
+      subEl.replaceWith(i); act.replaceChildren(sv, padBtn("Cancel", "", () => paintPosts(lastState))); i.focus();
+    };
     if (!e.legacy){
+      act.append(padBtn("Edit", "", edit));
       if (e.pending && isOwnerV) act.append(padBtn("Approve", "", () => setEntry(pid, e.parent || e.id, {pending:false})));
       act.append(padBtn(e.hidden ? "Show" : "Hide", "", () => setEntry(pid, e.parent || e.id, {hidden: !e.hidden})));
     }
     act.append(trashBtn("post", () => e.legacy === "videos" ? removeFrom(pid, "videos", x => x === e.url) : e.legacy ? removeFrom(pid, e.legacy, x => x.id === e.mid) : e.parent ? removePart(pid, e.parent, (mediaList(e.media)[0] || {}).id) : removeFrom(pid, "feed", x => x.id === e.id)));
     r.append(th, info, act); return r;
+  }
+  function padLists(body, rec){
+    const p = rec.data, pid = rec.id;
+    const mine = feedEntries(p).reverse();   // newest on top
+    const groups = {posts: mine.filter(e => !e.pending && !e.hidden), wait: mine.filter(e => e.pending), hidden: mine.filter(e => !e.pending && e.hidden)};
+    const tabs = [["posts","Posts"],["wait","Waiting for approval"],["hidden","Hidden"]].filter(([k]) => k === "posts" || groups[k].length);   // the other two only show when they have something
+    if (!tabs.some(x => x[0] === pad.tab)) pad.tab = "posts";
+    if (pad.msg) body.append(el("p","hint pad-msg", pad.msg));
+    if (tabs.length > 1){
+      const tb = el("div","pad-tabs"); tb.setAttribute("role","tablist");
+      tabs.forEach(([k,l]) => { const b = el("button","btn", `${l} (${groups[k].length})`); b.type = "button"; b.setAttribute("role","tab"); b.setAttribute("aria-pressed", pad.tab === k ? "true" : "false"); b.addEventListener("click", () => { pad.tab = k; paintPosts(lastState); }); tb.append(b); });
+      body.append(tb);
+    }
+    const list = el("div","pad-list"), rows = groups[pad.tab];
+    if (!rows.length) list.append(el("p","hint","Nothing here yet."));
+    rows.forEach(e => list.append(padRow(e, pid)));
+    body.append(list);
   }
   function padView(){
     const root = el("div","pad");
@@ -3260,26 +3317,79 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     const p = rec.data, pid = rec.id, d = showDay(p.date), t = today0();
     const when = !d ? "" : +d === +t ? "TONIGHT" : (+d < +t ? "LAST NIGHT" : "NEXT · " + shortDate(p.date));
     const {w, body} = staticWin("Post", (p.city || "").toLowerCase(), when);
-    const all = feedEntries(p), mine = all.slice().reverse();   // newest on top
-    const groups = {posts: mine.filter(e => !e.pending && !e.hidden), wait: mine.filter(e => e.pending), hidden: mine.filter(e => !e.pending && e.hidden)};
-    const tabs = [["posts","Posts"],["wait","Waiting for approval"],["hidden","Hidden"]].filter(([k]) => k === "posts" || groups[k].length);
-    if (!tabs.some(x => x[0] === pad.tab)) pad.tab = "posts";
     const city = padCitySelect(pid); city.setAttribute("aria-label","City"); city.className = "pad-city";
     city.addEventListener("change", () => { padSetCity(city.value); pad.tab = "posts"; paintPosts(lastState); });
     body.append(city);
-    if (pad.msg) body.append(el("p","hint pad-msg", pad.msg));
-    if (tabs.length > 1){
-      const tb = el("div","pad-tabs"); tb.setAttribute("role","tablist");
-      tabs.forEach(([k,l]) => { const b = el("button","btn", `${l} (${groups[k].length})`); b.type = "button"; b.setAttribute("role","tab"); b.setAttribute("aria-pressed", pad.tab === k ? "true" : "false"); b.addEventListener("click", () => { pad.tab = k; paintPosts(lastState); }); tb.append(b); });
-      body.append(tb);
-    }
-    const list = el("div","pad-list"), rows = groups[pad.tab];
-    if (!rows.length) list.append(el("p","hint","Nothing here yet. Tap + to post."));
-    rows.forEach(e => list.append(padRow(e, pid)));
-    body.append(list);
+    padLists(body, rec);
     const more = el("div","pad-more"); more.append(padBtn("More tools ▸", "", () => { pad.old = true; paintPosts(lastState); })); body.append(more);
     const fab = el("button","pad-fab","+"); fab.type = "button"; fab.setAttribute("aria-label","New post"); fab.addEventListener("click", padMenu);
     root.append(w, fab); return root;
+  }
+
+  /* ---- desktop admin (#admin): Tumblr-style dashboard with the cities as tabs; everything else lives in one Settings window ---- */
+  const adm = {settings:false, panel:"cities", more:false};
+  const DASH_MAIN = ["photo","phone","polaroid","video","text","quote","link","youtube"];
+  const FORM_IDS = ["routeForm","stashForm","stickerForm","aboutForm"];   // old Site Settings forms: they keep their handlers and are moved into Settings
+  function parkForms(){
+    const h = document.querySelector("#admin > .body"); if (!h) return;
+    FORM_IDS.forEach(id => { const f = $(id); if (f && f.parentNode !== h) h.append(f); });
+  }
+  function dashView(){
+    const rec = postById(padPid());
+    const {w, body} = staticWin("Tour Blog", null, null); w.classList.add("dash");
+    const top = el("div","dash-top"), tabs = el("div","dash-cities"); tabs.setAttribute("role","tablist");
+    posts.slice().sort((a,b) => (showDay(a.data.date) || 0) - (showDay(b.data.date) || 0)).forEach(r => {
+      const st = cityStatus(r.data), on = rec && r.id === rec.id;
+      const b = el("button","dash-city" + (on ? " on" : "")); b.type = "button"; b.setAttribute("role","tab"); b.setAttribute("aria-selected", on ? "true" : "false");
+      b.append(el("b",null,(r.data.city || "untitled").toLowerCase()), el("small",null, shortDate(r.data.date) + (st.cls === "st-lock" ? " · locked" : r.data.hidden ? " · hidden" : "")));
+      b.addEventListener("click", () => { padSetCity(r.id); adminCity = r.id; pad.tab = "posts"; paintPosts(lastState); });
+      tabs.append(b);
+    });
+    top.append(tabs, padBtn("⚙ Settings", "", () => { adm.settings = true; paintPosts(lastState); }));
+    body.append(top);
+    if (!rec){ body.append(el("p",null,"No cities yet. Open Settings, then Cities, to add one.")); return w; }
+    const p = rec.data, st = cityStatus(p);
+    const head = el("div","dash-head");
+    head.append(el("h2",null,(p.city || "untitled").toLowerCase()), el("span","dash-meta",[fmtDate(p.date), p.venue].filter(Boolean).join(" · ")), el("span","chip " + st.cls, st.txt));
+    if (p.hidden) head.append(el("span","chip st-hid","hidden from fans"));
+    if (p.revealAt && p.revealAt > nowMs()) head.append(el("span","chip st-sch","reveals " + fmtDT(p.revealAt)));
+    const view = el("a","btn","View on site ▸"); view.href = "#" + (slug(p.city) || rec.id); head.append(view);
+    body.append(head);
+    const types = el("div","dash-types"); types.setAttribute("role","group"); types.setAttribute("aria-label","New post");
+    const rest = FEED_KINDS.map(x => x[0]).filter(k => !DASH_MAIN.includes(k));
+    DASH_MAIN.concat(adm.more ? rest : []).forEach(k => types.append(padBtn(padKind(k), "dash-type", () => padStart(k))));
+    const mb = padBtn(adm.more ? "Less ▴" : "More ▾", "dash-type", () => { adm.more = !adm.more; paintPosts(lastState); }); mb.setAttribute("aria-expanded", adm.more ? "true" : "false"); types.append(mb);
+    body.append(types);
+    padLists(body, rec);
+    return w;
+  }
+  // a window's contents without the window chrome, for the Settings panels
+  function unwin(w){
+    const d = el("div","set-sub"); if (w.id) d.id = w.id;
+    const info = w.querySelector(":scope > .info"); if (info){ info.classList.add("set-info"); d.append(info); }
+    d.append(...w.querySelector(":scope > .body").childNodes); return d;
+  }
+  function settingsHub(){
+    const {w, body} = staticWin("Settings", null, null); w.classList.add("sethub");
+    const PANELS = [["cities","Cities"],["tour","Tour Dates"],["stash","DO NOT OPEN"],["stickers","Stickers"],["about","About"],["crew","Crew & approvals"],["activity","Activity"],["deleted","Recently Deleted"],["storage","Storage"]];
+    if (!PANELS.some(x => x[0] === adm.panel)) adm.panel = "cities";
+    const wrap = el("div","set-wrap"), nav = el("nav","set-nav"), panel = el("div","set-panel"); nav.setAttribute("aria-label","Settings");
+    PANELS.forEach(([k,l]) => { const b = el("button","set-item",l); b.type = "button"; if (adm.panel === k) b.setAttribute("aria-current","page"); b.addEventListener("click", () => { adm.panel = k; paintPosts(lastState); }); nav.append(b); });
+    panel.append(el("h3","set-h", (PANELS.find(x => x[0] === adm.panel) || [])[1]));
+    switch (adm.panel){
+      case "cities": panel.append(unwin(overviewWin()), unwin(editorWin())); break;
+      case "tour": panel.append($("routeForm")); break;
+      case "stash": panel.append($("stashForm")); break;
+      case "stickers": panel.append($("stickerForm")); break;
+      case "about": panel.append($("aboutForm")); break;
+      case "crew": panel.append(unwin(settingsWin())); break;
+      case "activity": panel.append(unwin(activityWin())); break;
+      case "deleted": panel.append(unwin(deletedWin())); break;
+      case "storage": panel.append(unwin(storageWin())); break;
+    }
+    wrap.append(nav, panel);
+    body.append(padBtn("◂ Dashboard", "", () => { adm.settings = false; paintPosts(lastState); }), wrap);
+    return w;
   }
 
   // ---- upload queue
@@ -3398,7 +3508,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     requestAnimationFrame(paintJunk);
     const sc = cur === "post" ? "post tonight" : cur === "admin" ? "control panels" : cur === "trash" ? "trash" : cur === "camera-roll" ? "camera roll" : cur === "hd" ? "lillenskap hd" : ((cityList().find(c => c.slug === cur) || {}).city || cur).toLowerCase();
     $("slimCity").textContent = cur ? sc : "";
-    if (canEdit) $("admin").hidden = cur !== "admin";   // the old quick-add + site settings live on the Control Panels page
+    /* #admin is only a hidden holder now: its tour-date / stash / sticker / about forms are moved into Settings */
     const anyTrash = posts.some(x => mediaList(x.data.trash).length);
     const ti = $("trashIcon"); ti.querySelector(".ico").classList.toggle("full", anyTrash);
 
@@ -3407,10 +3517,12 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
   let lastState = "loading";
   function paintPosts(state){
     lastState = state;
+    parkForms();
     const box = $("posts"); box.textContent = "";
     const cur = currentCity();
     { const fl = $("finderLayer"); if (fl && (cur || state !== "ready")) { fl.textContent = ""; finder = null; } }
     if (cur !== "post"){ padClose(); pad.old = false; }
+    if (cur !== "admin") adm.settings = false;
     if (cur === "post" && state === "ready"){
       box.append(canEdit && phoneMQ.matches && !pad.old ? padView() : postTonightView()); return;
     }
@@ -3589,7 +3701,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     if (!db){ paintPosts("offline"); return; }
     try { canEdit = !!(userNs && await userNs.canEdit()); } catch { canEdit = false; }
     userNsG = userNs; if (canEdit && userNs){ try { me = await userNs.id(); } catch {} try { isOwnerV = !!(await userNs.isOwner()); } catch {} }
-    if (canEdit){ assets = await claude.use("assets"); $("admin").hidden = currentCity() !== "admin"; cpItem.hidden = false; ptItem.hidden = false; applySimple(); const pill = el("a","ptn-pill","＋ POST TONIGHT"); pill.href = "#post"; pill.id = "ptnPill"; document.body.append(pill); }
+    if (canEdit){ assets = await claude.use("assets"); cpItem.hidden = false; ptItem.hidden = false; applySimple(); const pill = el("a","ptn-pill","＋ POST TONIGHT"); pill.href = "#post"; pill.id = "ptnPill"; document.body.append(pill); }
 
     let loaded = false;
     const timer = setTimeout(() => { if (!loaded) paintPosts("error"); }, 10000);
