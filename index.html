@@ -792,6 +792,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
 .fp-edit{display:flex;gap:8px;align-items:center}
 .fp-edit{flex-wrap:wrap}
 .fboard{position:relative}
+.fboard img{-webkit-user-drag:none;user-select:none}
 .fboard.free > .fpwin{margin:0}
 .fp-lay{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font:12px var(--f-sys)}
 .fp-lay .fp-nb{padding:2px 8px;min-width:0}
@@ -1649,7 +1650,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     const media = mediaList(e.media), cap = String(e.caption || "").trim();
     const pic = (m) => {
       if (String(m.type || "").startsWith("video/")){ const v = el("video"); v.src = blob(m.id); v.controls = true; v.playsInline = true; v.preload = "metadata"; return v; }
-      const im = el("img"); im.src = blob(m.id); im.alt = cap; im.loading = "lazy"; return im;
+      const im = el("img"); im.src = blob(m.id); im.alt = cap; im.loading = "lazy"; im.draggable = false; return im;
     };
     const out = (u, cls) => { const l = el("a", cls); l.href = u; l.target = "_blank"; l.rel = "noopener noreferrer"; return l; };
     switch (e.kind){
