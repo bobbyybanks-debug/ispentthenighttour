@@ -724,8 +724,6 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
 .win.feedwin{background:transparent!important;border:0!important;box-shadow:none!important}
 .win.feedwin > .tb,.win.feedwin > .info{display:none}
 .win.feedwin > .feedbody{margin:0;padding:0;border:0;box-shadow:none}
-.float .feedbody{max-height:calc(100vh - 60px);overflow-y:auto;scrollbar-width:none}
-.float .feedbody::-webkit-scrollbar{display:none}
 .feedbody > .line{background:var(--paper);border:1px solid var(--ink);box-shadow:2px 2px 0 rgba(0,0,0,.55);padding:10px;margin:0 0 28px}
 .feedbody > .fp-empty{background:var(--paper);border:1px solid var(--ink);padding:10px;display:inline-block}
 .fpwin{margin:0 0 28px}
@@ -1443,11 +1441,23 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
         pos = {x: Math.round((area.clientWidth - width) / 2) + popN * 22, y: Math.max(0, Math.round(-ar.top + 64)) + popN * 22};
         st.pos[it.key] = pos;
       }
+      if (opts.finder && floatMode() && /\/posts$/.test(it.key)){
+        // the post stack sits right under the main title window, on the wallpaper; the page itself scrolls through it
+        const hero = document.querySelector(".hero"), ar2 = area.getBoundingClientRect();
+        if (hero){ const hr = hero.getBoundingClientRect(); pos = {x: Math.round(hr.left - ar2.left + (hr.width - width) / 2), y: Math.round(hr.bottom - ar2.top + 28)}; st.pos[it.key] = pos; }
+      }
       if (!pos){ const n = st.n++ % 7; pos = {x: 16 + n * 38, y: 12 + n * 34}; st.pos[it.key] = pos; }
       w.style.left = clampX(pos.x, width) + "px"; w.style.top = Math.max(0,pos.y) + "px";
       w.style.setProperty("--tilt", ((it.key.charCodeAt(it.key.length-1) % 5) - 2) * 0.45 + "deg");
       if (st.shade[it.key]) w.classList.add("shaded");
       area.append(w); wins.set(it.key, w); front(w);
+      if (opts.finder && floatMode() && /\/posts$/.test(it.key) && window.ResizeObserver){
+        // reserve the stack's room under the title window so the rest of the page (marquee, about) sits below the posts
+        w.style.setProperty("--tilt", "0deg");
+        const hero = document.querySelector(".hero"); let sp = document.getElementById("feedSpacer");
+        if (hero && !sp){ sp = el("div"); sp.id = "feedSpacer"; sp.setAttribute("aria-hidden","true"); hero.after(sp); }
+        if (sp) new ResizeObserver(() => { sp.style.height = (w.offsetHeight ? w.offsetHeight + 56 - 22 : 0) + "px"; sp.style.marginTop = w.offsetHeight ? "0" : "-22px"; }).observe(w);
+      }
       if (!st.open.includes(it.key)) st.open.push(it.key);
       const ic = iconEls.get(it.key); if (ic){ ic.classList.add("isopen"); ic.setAttribute("aria-pressed","true"); }
       wire(w, it);
