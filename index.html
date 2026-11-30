@@ -1185,7 +1185,11 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     const cur = currentCity(), t = today0();
     const tonight = cityList().find(c => c.day && +c.day === +t);
     document.body.classList.toggle("shownight", !!tonight && !cur && !finderCity);
-    if (!cur) document.body.dataset.city = finderCity || (tonight ? tonight.slug : "");
+    if (!cur){
+      const was = document.body.dataset.city;
+      document.body.dataset.city = finderCity || (tonight ? tonight.slug : "");
+      if (was !== document.body.dataset.city) document.dispatchEvent(new Event("istn:wallpaper"));
+    }
   }
   let fanSig = "";
   setInterval(() => {
@@ -2615,38 +2619,53 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
   // Home: the commissioned pixel stickers. Wide screens put them in the side margins (y = px from the top of the desktop);
   // narrower screens and phones get three small ones tucked against window corners.
   const PX = (id) => "/_blob/" + id;
-  const HOME_WIDE = [
-    {src:PX("c165c7001581cd745f3a1970e860ab0c"), side:"L", y:230,  w:165, r:-8},  // chicago ticket
-    {src:PX("a53c33d666b270abad94cc3330add5ce"), side:"L", y:560,  w:150, r:6},   // hot dog
-    {src:PX("64fc172f7aa5e72f020e2d9de9e7df8e"), side:"L", y:900,  w:160, r:-4},  // brooklyn bridge
-    {src:PX("d83496e2493d9929bf7ccc9772681967"), side:"L", y:1300, w:80,  r:4},   // cat
-    {src:PX("5d19c00e037e853006e774dc5116471e"), side:"R", y:560,  w:190, r:7},   // MetroCard
-    {src:PX("233e82707a5d7e180149238f3e49d458"), side:"R", y:860,  w:90,  r:0},   // palm
-    {src:PX("28f52cc7620fbd88b891b746dd5178fe"), side:"R", y:1160, w:165, r:-5},  // taco truck
-    {src:PX("8abe048a01087bcc72fc977719d93b56"), side:"R", y:1500, w:165, r:5}    // LA ticket
-  ];
-  const HOME_TUCK = [
-    {src:PX("a53c33d666b270abad94cc3330add5ce"), at:".win.hero", corner:"bl", dx:-12, dy:-34, w:74, r:-8},
-    {src:PX("5d19c00e037e853006e774dc5116471e"), at:"#aboutWin", corner:"tr", dx:-66, dy:-26, w:82, r:8},
-    {src:PX("233e82707a5d7e180149238f3e49d458"), at:"#posts > .win:last-child", corner:"br", dx:-30, dy:-58, w:44, r:0}
+  // each background gets its own stickers: home = the three tickets, each skyline = its own city's three.
+  // Wide screens put them in the side margins (y = px from the top of the desktop); narrower screens and phones
+  // get the same three, small, tucked against window corners (tw = tucked width).
+  const SK = {
+    tkChi:  {src:PX("c165c7001581cd745f3a1970e860ab0c"), w:165, tw:84},
+    hotdog: {src:PX("a53c33d666b270abad94cc3330add5ce"), w:150, tw:74},
+    cat:    {src:PX("d83496e2493d9929bf7ccc9772681967"), w:80,  tw:40},
+    tkBk:   {src:PX("03db657e387a4f9022b1649ff66c8142"), w:165, tw:84},
+    bridge: {src:PX("64fc172f7aa5e72f020e2d9de9e7df8e"), w:160, tw:70},
+    metro:  {src:PX("5d19c00e037e853006e774dc5116471e"), w:190, tw:82},
+    tkLa:   {src:PX("8abe048a01087bcc72fc977719d93b56"), w:165, tw:84},
+    palm:   {src:PX("233e82707a5d7e180149238f3e49d458"), w:90,  tw:44},
+    taco:   {src:PX("28f52cc7620fbd88b891b746dd5178fe"), w:165, tw:80}
+  };
+  const S3 = (a, b, c) => [Object.assign({}, SK[a[0]], {side:a[1], y:a[2], r:a[3]}), Object.assign({}, SK[b[0]], {side:b[1], y:b[2], r:b[3]}), Object.assign({}, SK[c[0]], {side:c[1], y:c[2], r:c[3]})];
+  const STICKER_SETS = {
+    home:          S3(["tkChi","L",230,-8], ["tkBk","R",560,6],    ["tkLa","L",950,5]),
+    "chicago":     S3(["tkChi","L",230,-8], ["hotdog","R",560,6],  ["cat","L",1000,4]),
+    "brooklyn":    S3(["tkBk","L",230,-6],  ["metro","R",560,7],   ["bridge","L",950,-4]),
+    "los-angeles": S3(["tkLa","L",230,5],   ["palm","R",520,0],    ["taco","L",950,-5])
+  };
+  // tucked spots on narrow screens, filled in order with the background's three stickers
+  const TUCK_AT = [
+    {at:".win.hero", corner:"bl", dx:-12, dy:-34, r:-8},
+    {at:"#aboutWin", corner:"tr", dx:-66, dy:-26, r:8},
+    {at:"#posts > .win:last-child", corner:"br", dx:-30, dy:-58, r:0}
   ];
   function paintHomeWide(){
     const layer = $("junkwide"); if (!layer) return;
     layer.textContent = "";
-    if (currentCity() || document.body.classList.contains("shownight")) return;
+    if (currentCity()) return;
+    const bg = document.body.dataset.city || "home";
+    const set = STICKER_SETS[bg]; if (!set) return;   // system folders (HD, Trash) stay plain
     const desk = document.querySelector(".desktop"); if (!desk) return;
     const dr = desk.getBoundingClientRect(), vw = document.documentElement.clientWidth;
     const top0 = dr.top + scrollY, gutter = Math.min(dr.left, vw - dr.right);
-    const put = (j, left, top, w) => { const im = el("img","jw"); im.src = j.src; im.alt = ""; im.style.width = w + "px"; im.style.left = Math.round(left) + "px"; im.style.top = Math.round(top) + "px"; im.style.transform = `rotate(${j.r}deg)`; layer.append(im); };
+    const put = (j, left, top, w, r) => { const im = el("img","jw"); im.src = j.src; im.alt = ""; im.style.width = w + "px"; im.style.left = Math.round(left) + "px"; im.style.top = Math.round(top) + "px"; im.style.transform = `rotate(${r}deg)`; layer.append(im); };
     if (gutter >= 110){
-      HOME_WIDE.forEach(j => { const w = Math.min(j.w, gutter - 24); const x0 = j.side === "L" ? dr.left - gutter : dr.right; put(j, x0 + (gutter - w) / 2, top0 + j.y, w); });
+      set.forEach(j => { const w = Math.min(j.w, gutter - 24); const x0 = j.side === "L" ? dr.left - gutter : dr.right; put(j, x0 + (gutter - w) / 2, top0 + j.y, w, j.r); });
     } else {
-      HOME_TUCK.forEach(j => { const a = document.querySelector(j.at); if (!a) return; const r = a.getBoundingClientRect(); if (!r.width) return;
-        const x = (j.corner[1] === "l" ? r.left : r.right) + j.dx, y = (j.corner[0] === "t" ? r.top : r.bottom) + j.dy + scrollY; put(j, Math.max(2, Math.min(x, vw - j.w - 2)), y, j.w); });
+      set.forEach((j, i) => { const t = TUCK_AT[i]; const a = t && document.querySelector(t.at); if (!a) return; const r = a.getBoundingClientRect(); if (!r.width) return;
+        const x = (t.corner[1] === "l" ? r.left : r.right) + t.dx, y = (t.corner[0] === "t" ? r.top : r.bottom) + t.dy + scrollY; put(j, Math.max(2, Math.min(x, vw - j.tw - 2)), y, j.tw, t.r); });
     }
   }
   let wideT = null; const repaintWide = () => { clearTimeout(wideT); wideT = setTimeout(paintHomeWide, 120); };
   window.addEventListener("resize", repaintWide);
+  document.addEventListener("istn:wallpaper", repaintWide);
   if (window.ResizeObserver) { const ro = new ResizeObserver(repaintWide); const dk = document.querySelector(".desktop"); if (dk) ro.observe(dk); }
   let stickers = [];   // custom stickers uploaded by you (site/stickers)
   async function removeSticker(id){
