@@ -680,7 +680,8 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
 .grid.tall{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
 .tile{display:flex;flex-direction:column;gap:3px;align-items:stretch;min-width:0}
 .tile .frame{aspect-ratio:4/3;background:#e8e8e8;border:1px solid var(--ink);overflow:hidden;display:grid;place-items:center;max-width:100%}
-.grid.tall .frame{aspect-ratio:9/16;border-radius:10px;border-width:3px}
+.grid.tall .frame{aspect-ratio:3/4;border-radius:10px;border-width:3px}
+.grid.tall .frame img,.grid.tall .frame video{object-fit:contain;background:#111}
 .tile img,.tile video{width:100%;height:100%;object-fit:cover;display:block}
 .tile .fn{font-family:var(--f-sys);font-size:10px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tile .ghost{font-family:var(--f-mono);font-size:16px;color:#777;text-align:center;padding:6px}
@@ -948,7 +949,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
           <div class="row">
             <label for="fPhotos">Photos<input type="file" id="fPhotos" accept="image/*" multiple><span class="hint">Camera shots. Pick as many as you want.</span></label>
             <label for="fRecap">Video recaps (YouTube links)<textarea id="fRecap" style="min-height:52px" placeholder="https://youtu.be/…"></textarea><span class="hint">One link per line.</span></label>
-            <label for="fPhone">iPhone stuff<input type="file" id="fPhone" accept="image/*,video/*" multiple><span class="hint">Vertical pics and clips.</span></label>
+            <label for="fPhone">iPhone stuff<input type="file" id="fPhone" accept="image/*,video/*" multiple><span class="hint">Pics and clips, vertical or horizontal.</span></label>
             <label for="fPola">Polaroids<input type="file" id="fPola" accept="image/*" multiple><span class="hint">Scans or phone pics of the polaroids.</span></label>
             <label for="fTrash">Outtakes (Trash)<input type="file" id="fTrash" accept="image/*,video/*" multiple><span class="hint">Blurry, chaotic, rejects. They go in the Trash.</span></label>
           </div>
@@ -1380,7 +1381,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
 
     body.append(el("div","sect","IPHONE STUFF"));
     const ph = el("div","grid tall");
-    if (phone.length) phone.forEach((m,i) => ph.append(tile(m,i,"IMG_E", jumpOpts(p,id,"phone")))); else ghostTiles(3,"IMG_E","vertical pic or clip").forEach(t => ph.append(t));
+    if (phone.length) phone.forEach((m,i) => ph.append(tile(m,i,"IMG_E", jumpOpts(p,id,"phone")))); else ghostTiles(3,"IMG_E","pic or clip").forEach(t => ph.append(t));
     body.append(ph);
 
     body.append(el("div","sect","POLAROIDS"));
@@ -1746,7 +1747,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     const media = mediaList(e.media), cap = String(e.caption || "").trim();
     const pic = (m) => {
       if (String(m.type || "").startsWith("video/")){ const v = el("video"); v.src = blob(m.id); v.controls = true; v.playsInline = true; v.preload = "metadata"; return v; }
-      const im = el("img"); im.src = blob(m.id); im.alt = cap; im.loading = "lazy"; im.draggable = false; return im;
+      const im = el("img"); im.src = blob(m.id); im.alt = cap; im.loading = e.kind === "phone" ? "eager" : "lazy"; im.draggable = false; return im;
     };
     const out = (u, cls) => { const l = el("a", cls); l.href = u; l.target = "_blank"; l.rel = "noopener noreferrer"; return l; };
     switch (e.kind){
@@ -1820,6 +1821,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     const bleed = ["photo","scan","gif","phone","polaroid","video","youtube"].includes(e.kind);
     if (bleed) a.classList.add("bleed");
     const W = mkWin("", null, null, "fpwin" + (e.kind === "phone" ? " tall" : e.kind === "polaroid" ? " pola" : e.kind === "text" ? " sticky" : ""));
+    if (e.kind === "phone") setTimeout(() => phoneShape(W.w), 0);
     W.w.id = "post-" + e.id;
     W.w.querySelectorAll(".tb > button.box").forEach(b => b.remove());   // red closes it, green expands it (View > Show All Windows brings closed ones back)
     W.body.append(a);
@@ -1848,6 +1850,17 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
   const BOARD_REF = 1180;
   const clampS = (v) => Math.max(0.25, Math.min(2.5, +v || 1));
   const baseW = (w) => w.classList.contains("tall") ? 380 : w.classList.contains("pola") ? 340 : w.classList.contains("sticky") ? 460 : 680;
+  // iPhone posts can be vertical or horizontal: once the picture / clip knows its size, sideways shots get a wide window
+  function phoneShape(w){
+    const m = w.querySelector(".fp-media img, .fp-media video"); if (!m) return;
+    const apply = () => {
+      const iw = m.naturalWidth || m.videoWidth, ih = m.naturalHeight || m.videoHeight; if (!iw || !ih) return;
+      const wide = iw > ih * 1.05;
+      w.classList.toggle("tall", !wide); w.classList.toggle("wide", wide);
+    };
+    if ((m.tagName === "IMG" && m.complete && m.naturalWidth) || (m.tagName === "VIDEO" && m.readyState >= 1)) apply();
+    else m.addEventListener(m.tagName === "IMG" ? "load" : "loadedmetadata", apply, {once:true});
+  }
   function freeBoard(board, p, pid){
     const wins = [...board.children].filter(x => x.classList.contains("fpwin"));
     let saved = Object.assign({}, p.board || {});
@@ -2110,7 +2123,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     items.push({key:"phone", icon:"folder", label:"iPhone", badge:phone.length, width:520, build(){
       const iw = mkWin(`${cityLc} · iPhone`, phone.length ? null : el("span","soon","coming soon"), nItems(phone.length));
       if (phone.length) iw.body.append(mediaGrid(phone, "IMG_E", "grid tall", cityLc, id, "phone", index, ref));
-      else { const g = el("div","grid tall"); ghostTiles(3,"IMG_E","vertical pic or clip").forEach(t => g.append(t)); iw.body.append(g); }
+      else { const g = el("div","grid tall"); ghostTiles(3,"IMG_E","pic or clip").forEach(t => g.append(t)); iw.body.append(g); }
       return iw.w;
     }});
     const polas = mediaList(p.polaroids);
@@ -3115,7 +3128,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     head.append(el("div","ptn-when",when), el("div","ptn-city",(p.city||"").toLowerCase()), el("div","ptn-venue",[shortDate(p.date), p.venue].filter(Boolean).join(" · ").toLowerCase()));
     body.append(head);
     const grid = el("div","ptn-grid");
-    [["photos","Photos","camera shots"],["phone","iPhone","vertical pics + clips"],["polaroids","Polaroids","scans or pics"],["trash","Trash","outtakes"]].forEach(([field, label, sub]) => {
+    [["photos","Photos","camera shots"],["phone","iPhone","pics + clips"],["polaroids","Polaroids","scans or pics"],["trash","Trash","outtakes"]].forEach(([field, label, sub]) => {
       const id = "ptn-" + field;
       const inp = el("input"); inp.type = "file"; inp.id = id; inp.multiple = true; inp.accept = field === "polaroids" ? "image/*" : "image/*,video/*"; inp.className = "sr";
       const lab = el("label","ptn-btn ptn-" + field); lab.htmlFor = id;
