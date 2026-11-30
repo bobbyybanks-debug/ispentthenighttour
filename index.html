@@ -279,7 +279,7 @@ body.shownight .hero .body{animation-duration:.8s}
 .qtp-btn:focus-visible,.qtp-big:focus-visible{outline:2px solid var(--sel);outline-offset:2px}
 .qtp-seek{flex:1;min-width:0;accent-color:#3333cc;height:16px}
 .qtp-time{font-family:var(--f-mono);font-size:18px;font-variant-numeric:tabular-nums;white-space:nowrap}
-.qtp-brand{display:flex;justify-content:space-between;padding:2px 8px 4px;font-family:var(--f-sys);font-size:10px;color:#444;border-top:1px solid var(--plat-lo)}
+.qtp-brand{display:flex;justify-content:flex-end;padding:2px 8px 4px;font-family:var(--f-sys);font-size:10px;color:#444;border-top:1px solid var(--plat-lo)}
 /* Lillenskap HD */
 .finder{display:grid;font-family:var(--f-sys);font-size:12px;border:1px solid var(--plat-lo)}
 .frow{display:grid;grid-template-columns:1fr auto;gap:12px;padding:3px 8px;border-top:1px solid #eee}
@@ -1239,7 +1239,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     const t = el("span","qtp-time","0:00 / 0:00");
     const mute = el("button","qtp-btn qtp-vol"); mute.type = "button"; mute.setAttribute("aria-label","Mute");
     bar.append(pp, seek, t, mute);
-    const brand = el("div","qtp-brand"); brand.append(el("span",null,"Lillenskap Player 3.0"), el("span",null,"▮▮▮▮▯"));
+    const brand = el("div","qtp-brand"); brand.append(el("span",null,"▮▮▮▮▯"));
     const stage = el("div","qtp-stage"); stage.append(v, big);
     wrap.append(stage, bar, brand);
     const fmt = (x) => { x = Math.max(0, x || 0); const m = Math.floor(x / 60), s2 = Math.floor(x % 60); return m + ":" + String(s2).padStart(2,"0"); };
