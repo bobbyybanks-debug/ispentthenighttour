@@ -279,6 +279,17 @@ body.shownight .hero .body{animation-duration:.8s}
 .qtp-btn:focus-visible,.qtp-big:focus-visible{outline:2px solid var(--sel);outline-offset:2px}
 .qtp-seek{flex:1;min-width:0;accent-color:#3333cc;height:16px}
 .qtp-time{font-family:var(--f-mono);font-size:18px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fullv{position:fixed;inset:0;z-index:100000;background:#000;display:flex;align-items:center;justify-content:center;touch-action:pan-y}
+.fullv-stage{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:44px 56px}
+.fullv-stage img,.fullv-stage video{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;display:block;image-rendering:auto}
+.fullv-x{position:absolute;top:12px;right:12px;width:40px;height:40px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.5);color:#fff;font:700 18px/1 var(--f-sys);cursor:pointer;z-index:2}
+.fullv-nav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:64px;border:0;background:rgba(255,255,255,.12);color:#fff;font:400 40px/1 var(--f-sys);cursor:pointer;z-index:2}
+.fullv-prev{left:6px}.fullv-next{right:6px}
+.fullv-nav:hover,.fullv-x:hover{background:rgba(255,255,255,.28)}
+.fullv-n{position:absolute;bottom:12px;left:0;right:0;text-align:center;color:#ddd;font:12px var(--f-sys);pointer-events:none}
+body.fullon{overflow:hidden}
+.fpost .fp-media img,.fpost .fp-pola img,.float.mediawin > .body img{cursor:zoom-in}
+@media (max-width:720px){.fullv-stage{padding:52px 0}.fullv-nav{width:36px;height:52px;font-size:30px;background:rgba(255,255,255,.08)}}
 .qtp-brand{display:flex;justify-content:flex-end;padding:2px 8px 4px;font-family:var(--f-sys);font-size:10px;color:#444;border-top:1px solid var(--plat-lo)}
 /* Lillenskap HD */
 .finder{display:grid;font-family:var(--f-sys);font-size:12px;border:1px solid var(--plat-lo)}
@@ -1251,12 +1262,71 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
       wrap.classList.toggle("muted", v.muted); mute.setAttribute("aria-label", v.muted ? "Unmute" : "Mute");
     };
     const toggle = () => { if (v.paused || v.ended) v.play().catch(() => {}); else v.pause(); };
-    big.addEventListener("click", toggle); pp.addEventListener("click", toggle); v.addEventListener("click", toggle);
+    const full = () => { if (!openFull(v)) toggle(); };
+    big.addEventListener("click", full); pp.addEventListener("click", toggle); v.addEventListener("click", full);
     seek.addEventListener("input", () => { if (v.duration) v.currentTime = Number(seek.value) / 1000 * v.duration; });
     mute.addEventListener("click", () => { v.muted = !v.muted; sync(); });
     ["play","pause","ended","timeupdate","loadedmetadata","volumechange"].forEach(ev => v.addEventListener(ev, sync));
     return wrap;
   }
+  /* full-screen viewer: click any photo or clip to fill the screen; arrows / swipe step through the others
+     in the same city feed or window; Esc, ✕ or a click on the black closes it */
+  const FULL_SEL = ".fpost .fp-media img, .fpost .fp-media video, .fpost .fp-pola img, .fpost .fp-pf video, .fpost .fp-vid video, .float.mediawin > .body img, .float.mediawin > .body video";
+  let fullBox = null;
+  function openFull(node){
+    if (!node || !node.closest || !node.matches(FULL_SEL)) return false;
+    const scope = node.closest(".fboard") || node.closest(".float") || document;
+    const group = [...scope.querySelectorAll(FULL_SEL)].filter(n => n.getClientRects().length);
+    let i = Math.max(0, group.indexOf(node)); if (!group.length) group.push(node);
+    closeFull();
+    const box = el("div","fullv"); box.setAttribute("role","dialog"); box.setAttribute("aria-modal","true"); box.setAttribute("aria-label","Full screen");
+    const stage = el("div","fullv-stage");
+    const x = el("button","fullv-x","✕"); x.type = "button"; x.setAttribute("aria-label","Close full screen");
+    const prev = el("button","fullv-nav fullv-prev","‹"); prev.type = "button"; prev.setAttribute("aria-label","Previous");
+    const next = el("button","fullv-nav fullv-next","›"); next.type = "button"; next.setAttribute("aria-label","Next");
+    const count = el("div","fullv-n");
+    box.append(stage, x, prev, next, count);
+    const show = (k) => {
+      i = (k + group.length) % group.length;
+      stage.querySelectorAll("video").forEach(v => v.pause()); stage.textContent = "";
+      const src = group[i];
+      if (src.tagName === "VIDEO"){
+        src.pause();
+        const v = el("video"); v.src = src.currentSrc || src.src; v.controls = true; v.playsInline = true; v.autoplay = true;
+        const t = src.currentTime || 0; if (t) v.addEventListener("loadedmetadata", () => { v.currentTime = t; }, {once:true});
+        stage.append(v); v.play().catch(() => {});
+      } else {
+        const im = el("img"); im.src = src.currentSrc || src.src; im.alt = src.alt || ""; im.draggable = false; stage.append(im);
+      }
+      const many = group.length > 1; prev.hidden = next.hidden = count.hidden = !many;
+      count.textContent = `${i + 1} / ${group.length}`;
+    };
+    x.addEventListener("click", closeFull); prev.addEventListener("click", () => show(i - 1)); next.addEventListener("click", () => show(i + 1));
+    box.addEventListener("click", (e) => { if (e.target === box || e.target === stage) closeFull(); });
+    let sx = null; box.addEventListener("pointerdown", (e) => { sx = e.clientX; });
+    box.addEventListener("pointerup", (e) => { if (sx === null || group.length < 2) return; const dx = e.clientX - sx; sx = null; if (Math.abs(dx) > 60) show(i + (dx < 0 ? 1 : -1)); });
+    box._key = (e) => { if (e.key === "Escape") closeFull(); else if (e.key === "ArrowRight" && group.length > 1) show(i + 1); else if (e.key === "ArrowLeft" && group.length > 1) show(i - 1); };
+    document.addEventListener("keydown", box._key);
+    document.body.append(box); document.body.classList.add("fullon"); fullBox = box;
+    show(i); x.focus({preventScroll:true});
+    // real full screen where the browser allows it (not on iPhone): the black viewer already fills the window either way
+    try { if (box.requestFullscreen && floatMode()) box.requestFullscreen().catch(() => {}); } catch {}
+    return true;
+  }
+  function closeFull(){
+    const box = fullBox; if (!box) return; fullBox = null;
+    box.querySelectorAll("video").forEach(v => v.pause());
+    document.removeEventListener("keydown", box._key);
+    if (document.fullscreenElement === box){ try { document.exitFullscreen().catch(() => {}); } catch {} }
+    box.remove(); document.body.classList.remove("fullon");
+  }
+  document.addEventListener("fullscreenchange", () => { if (fullBox && !document.fullscreenElement) closeFull(); });
+  document.addEventListener("click", (e) => {
+    const n = e.target;
+    if (!n || n.tagName !== "IMG" || fullBox) return;
+    if (n.closest(".fullv") || !n.matches(FULL_SEL)) return;
+    e.preventDefault(); e.stopPropagation(); openFull(n);
+  }, true);
   function trashBtn(label, onConfirm){
     const b = el("button","tdel","✕"); b.type = "button"; b.setAttribute("aria-label","Delete " + label); b.title = "Delete";
     let armed = false, tm;
