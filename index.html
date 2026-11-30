@@ -1411,9 +1411,9 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
          zoom box widens, double-click the title bar to roll it up. Photos open in their own windows. ---- */
   // Finder-style opening: remember the thumbnail/icon that was clicked, then zoom outline rectangles from it to the new window
   let zoomFrom = null;
-  document.addEventListener("pointerdown", (e) => { const f = e.target.closest && e.target.closest("button.frame, .dicon"); if (f) zoomFrom = {r: f.getBoundingClientRect(), t: Date.now()}; }, true);
+  document.addEventListener("pointerdown", (e) => { const f = e.target.closest && e.target.closest("button.frame, .dicon"); if (f) zoomFrom = {r: f.getBoundingClientRect(), t: Date.now(), el: f}; }, true);
   function zoomRects(to, done){
-    const from = zoomFrom && Date.now() - zoomFrom.t < 1500 ? zoomFrom.r : null; zoomFrom = null;
+    const from = zoomFrom && Date.now() - zoomFrom.t < 2500 ? ((zoomFrom.el && zoomFrom.el.isConnected) ? zoomFrom.el.getBoundingClientRect() : zoomFrom.r) : null; zoomFrom = null;
     if (reduceMotion || !from || !to.width){ done(); return; }
     const steps = 7, trail = [];
     let i = 0;
@@ -1536,6 +1536,12 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
       });
       sp.style.height = Math.max(0, total - 22) + "px"; sp.style.marginTop = total ? "0" : "-22px";
     }
+    // bring a window that opened below the visible part of the page into view, scrolling down (never up)
+    function followDown(w){
+      const r = w.getBoundingClientRect();
+      const need = Math.min(r.top - 70, r.bottom - innerHeight + 24);
+      if (need > 0) window.scrollBy({top: need, behavior: reduceMotion ? "auto" : "smooth"});
+    }
     function openWin(it, focus){
       if (!it) return;
       if (focus) st.touched = true;
@@ -1548,10 +1554,23 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
       let pos = st.pos[it.key];
       let popN = 0;
       if ((isMedia || opts.finder) && floatMode() && !(opts.finder && st.dragged && st.dragged[it.key])){
-        // pop up where the viewer is looking, not down the stack
-        popN = (st.mpop = ((st.mpop || 0) + 1)) % 5;
+        // open BELOW what was clicked, following the page downwards: under the window it was clicked in
+        // (lined up with that window), or under the icon / link itself. Falls back to where the viewer is looking.
         const ar = area.getBoundingClientRect();
-        pos = {x: Math.round((area.clientWidth - width) / 2) + popN * 22, y: Math.max(0, Math.round(-ar.top + 64)) + popN * 22};
+        const src = zoomFrom && Date.now() - zoomFrom.t < 1500 && zoomFrom.el && zoomFrom.el.isConnected ? zoomFrom.el : null;
+        const host = src && src.closest(".float, .win");
+        if (src){
+          const hr = (host || src).getBoundingClientRect();
+          let x = host ? Math.round(hr.left - ar.left) + 24 : Math.round(hr.left - ar.left + (hr.width - width) / 2);
+          if (isMedia) x = Math.round((area.clientWidth - width) / 2);
+          let y = Math.round(hr.bottom - ar.top) + 18;
+          // don't land exactly on top of a window that's already there
+          for (let i = 0; i < 6 && [...wins.values()].some(o => Math.abs(o.offsetTop - y) < 14 && Math.abs(o.offsetLeft - x) < 14); i++){ x += 24; y += 24; }
+          pos = {x, y};
+        } else {
+          popN = (st.mpop = ((st.mpop || 0) + 1)) % 5;
+          pos = {x: Math.round((area.clientWidth - width) / 2) + popN * 22, y: Math.max(0, Math.round(-ar.top + 64)) + popN * 22};
+        }
         st.pos[it.key] = pos;
       }
       if (!pos){ const n = st.n++ % 7; pos = {x: 16 + n * 38, y: 12 + n * 34}; st.pos[it.key] = pos; }
@@ -1577,12 +1596,14 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
             const want = Math.max(300, Math.min(it.width, Math.round(maxH * im.naturalWidth / im.naturalHeight) + 14));
             w.style.width = want + "px";
             w.style.left = clampX(Math.round((area.clientWidth - want) / 2) + popN * 22, want) + "px";
+            followDown(w);
             fit();
           }
           zoomRects(w.getBoundingClientRect(), () => w.classList.remove("popping"));
         };
         if (!im || im.complete) show(); else { im.addEventListener("load", show, {once:true}); im.addEventListener("error", show, {once:true}); setTimeout(show, 700); }
       }
+      if (focus && floatMode() && opts.finder && !isStackWin(it.key) && !isMedia) followDown(w);
       if (focus){ if (!floatMode()) w.scrollIntoView({block:"nearest", behavior: reduceMotion ? "auto" : "smooth"}); const b = w.querySelector(".tb button"); b && b.focus({preventScroll:true}); }
     }
     function closeWin(k){
@@ -1835,8 +1856,14 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     const on = () => floatMode();
     const put = (w, v, f, keep = true) => {
       const sc = clampS(v.s) * f;
-      w.style.position = "absolute"; w.style.margin = "0"; w.style.width = baseW(w) + "px";
-      w.style.zoom = String(sc); w.style.left = (v.x * f / sc) + "px"; w.style.top = (v.y * f / sc) + "px";
+      w.style.position = "absolute"; w.style.margin = "0";
+      if (w.querySelector("iframe")){
+        // embedded players (YouTube, Instagram, X, TikTok) don't follow CSS zoom, so size these windows by real width instead
+        w.style.zoom = "1"; w.style.width = Math.round(baseW(w) * sc) + "px"; w.style.left = (v.x * f) + "px"; w.style.top = (v.y * f) + "px";
+      } else {
+        w.style.width = baseW(w) + "px";
+        w.style.zoom = String(sc); w.style.left = (v.x * f / sc) + "px"; w.style.top = (v.y * f / sc) + "px";
+      }
       w.style.zIndex = String(v.z || 1); topZ = Math.max(topZ, v.z || 1);
       if (keep) pos[w.dataset.eid] = v;
     };
