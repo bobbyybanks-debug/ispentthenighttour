@@ -1867,6 +1867,20 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     const pos = {};
     let raf = 0, topZ = 1;
     const on = () => floatMode();
+    let B = {L: 0, R: BOARD_REF};
+    const fence = () => {
+      const br = board.getBoundingClientRect(), f = (board.clientWidth || BOARD_REF) / BOARD_REF;
+      const col = [document.querySelector(".win.hero"), document.getElementById("aboutWin")].map(n => n && n.getBoundingClientRect()).find(r => r && r.width > 300);
+      if (!col || !br.width){ B = {L: 0, R: BOARD_REF}; return; }
+      const L = Math.max(0, (col.left - br.left) / f), R = Math.min(BOARD_REF, (col.right - br.left) / f);
+      B = R - L >= 420 ? {L, R} : {L: 0, R: BOARD_REF};
+    };
+    // keep a post inside the fence: shrink it if it's wider than the fence, then slide it back in
+    const fit = (w, v) => {
+      const bw = baseW(w), span = B.R - B.L; let sc = clampS(v.s);
+      if (bw * sc > span) sc = span / bw;
+      return Object.assign({}, v, {s: sc, x: Math.max(B.L, Math.min(v.x, B.R - bw * sc)), y: Math.max(0, v.y)});
+    };
     const put = (w, v, f, keep = true) => {
       const sc = clampS(v.s) * f;
       w.style.position = "absolute"; w.style.margin = "0";
@@ -1912,23 +1926,25 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
       board.classList.add("free");
       const BW = board.clientWidth || BOARD_REF, f = BW / BOARD_REF;
       const hOf = (w) => w.getBoundingClientRect().height / f;
-      // posts nobody has placed yet land at the TOP, newest first (like a blog); placed posts shift down below them
-      const cols = Math.max(2, Math.min(3, Math.floor(BW / 340))), colW = BOARD_REF / cols;
+      fence();
+      // posts nobody has placed yet land at the TOP, newest first (like a blog), scattered inside the fence; placed posts shift down below them
+      const span = B.R - B.L, cols = Math.max(2, Math.min(3, Math.floor(span / 300))), colW = span / cols;
       const colB = Array(cols).fill(0);
-      const JX = [10,60,0,40,25,70,5], JY = [0,45,15,60,25,10,50];
+      const JX = [0.1,0.85,0.35,0.65,0,0.5,0.95], JY = [0,45,15,60,25,10,50], ZX = [0,1,-1,1,0,-1,1];
       let k = 0;
       wins.slice().reverse().forEach(w => {
         if (saved[w.dataset.eid]) return;
         const c = colB.indexOf(Math.min(...colB));
-        let tw = colW * (0.74 + 0.18 * (((k * 37) % 10) / 10));
-        if (baseW(w) < 680) tw *= 0.72;
+        let tw = colW * (0.8 + 0.25 * (((k * 37) % 10) / 10));
+        if (baseW(w) < 680) tw *= 0.8;
         const sc = clampS(tw / baseW(w));
-        const x = Math.max(0, Math.min(c * colW + JX[k % 7], BOARD_REF - tw - 10)), y = colB[c] + JY[k % 7];
-        put(w, {x, y, s: sc, z: 1}, f);
-        colB[c] = y + hOf(w) + 30; k++;
+        // a little spill into the next column so it reads scattered, not gridded
+        const x = B.L + c * colW + (colW - tw) * JX[k % 7] + ZX[k % 7] * colW * 0.12, y = colB[c] + JY[k % 7];
+        put(w, fit(w, {x, y, s: sc, z: 1 + (k % 3)}), f);
+        colB[c] = y + hOf(w) + 24; k++;
       });
       const off = k ? Math.max(...colB) + 20 : 0;
-      wins.forEach(w => { const v = saved[w.dataset.eid]; if (v) put(w, Object.assign({}, v, {y: v.y + off}), f); });
+      wins.forEach(w => { const v = saved[w.dataset.eid]; if (v) put(w, fit(w, Object.assign({}, v, {y: v.y + off})), f); });
       let maxB = 0;
       wins.forEach(w => { const v = pos[w.dataset.eid]; if (v) maxB = Math.max(maxB, v.y + hOf(w)); });
       board.style.height = Math.round(maxB * f + 40) + "px";
@@ -1959,19 +1975,19 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
         const sx = ev.clientX, sy = ev.clientY, w0 = baseW(w) * clampS(p0.s);
         let cur = Object.assign({}, p0, {z});
         if (target.setPointerCapture) target.setPointerCapture(ev.pointerId);
-        const mv = (m) => { cur = Object.assign(calc(p0, (m.clientX - sx) / f, (m.clientY - sy) / f, w0), {z}); put(w, cur, f); };
+        const mv = (m) => { cur = fit(w, Object.assign(calc(p0, (m.clientX - sx) / f, (m.clientY - sy) / f, w0), {z})); put(w, cur, f); };
         const up = () => { target.removeEventListener("pointermove", mv); target.removeEventListener("pointerup", up); target.removeEventListener("pointercancel", up); const patch = freeze(); patch[eid] = rnd(cur); save(patch); };
         target.addEventListener("pointermove", mv); target.addEventListener("pointerup", up); target.addEventListener("pointercancel", up);
       });
       const tb = w.querySelector(".tb");
-      if (tb) drag(tb, (p0, dx, dy) => Object.assign({}, p0, {x: Math.max(-20, Math.min(BOARD_REF - 60, p0.x + dx)), y: Math.max(0, p0.y + dy)}));
+      if (tb) drag(tb, (p0, dx, dy) => Object.assign({}, p0, {x: p0.x + dx, y: Math.max(0, p0.y + dy)}));
       const rs = el("i","fp-rs"); rs.title = "Drag to resize"; w.append(rs);
       drag(rs, (p0, dx, dy, w0) => Object.assign({}, p0, {s: clampS(p0.s * (w0 + dx) / w0)}));
       // buttons for fine steps
       const a = w.querySelector(".fpost"); if (!a) return;
       let er = a.querySelector(".fp-edit"); if (!er){ er = el("div","fp-edit"); a.append(er); }
       const btn = (label, aria, fn) => { const b = el("button","btn fp-nb", label); b.type = "button"; b.title = aria; b.setAttribute("aria-label", aria); b.addEventListener("click", fn); return b; };
-      const step = (d) => () => { const patch = freeze(); patch[eid] = rnd(Object.assign({}, pos[eid], {s: clampS(pos[eid].s + d)})); save(patch); };
+      const step = (d) => () => { const patch = freeze(); patch[eid] = rnd(fit(w, Object.assign({}, pos[eid], {s: clampS(pos[eid].s + d)}))); save(patch); };
       const grp = el("div","fp-lay");
       grp.append(el("span","fp-lab","Size"), btn("−","Smaller", step(-0.1)), btn("+","Bigger", step(0.1)),
         btn("Reset","Put this post back in the auto layout", () => { const patch = freeze(); patch[eid] = null; save(patch); }));
