@@ -947,11 +947,11 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
           <label for="fLine">Lillenskap's line<textarea id="fLine" placeholder="What he says for this city"></textarea></label>
           <label for="fComment">Get Info comment<input type="text" id="fComment" placeholder="A crew note or show fact for this city's Get Info window"></label>
           <div class="row">
-            <label for="fPhotos">Photos<input type="file" id="fPhotos" accept="image/*" multiple><span class="hint">Camera shots. Pick as many as you want.</span></label>
+            <label for="fPhotos">Photos<input type="file" id="fPhotos" accept="image/*,video/*,.mp4,.mov,.m4v,.webm" multiple><span class="hint">Camera shots and videos (MP4, MOV). Pick as many as you want.</span></label>
             <label for="fRecap">Video recaps (YouTube links)<textarea id="fRecap" style="min-height:52px" placeholder="https://youtu.be/…"></textarea><span class="hint">One link per line.</span></label>
-            <label for="fPhone">iPhone stuff<input type="file" id="fPhone" accept="image/*,video/*" multiple><span class="hint">Pics and clips, vertical or horizontal.</span></label>
+            <label for="fPhone">iPhone stuff<input type="file" id="fPhone" accept="image/*,video/*,.mp4,.mov,.m4v,.webm" multiple><span class="hint">Pics and clips, vertical or horizontal.</span></label>
             <label for="fPola">Polaroids<input type="file" id="fPola" accept="image/*" multiple><span class="hint">Scans or phone pics of the polaroids.</span></label>
-            <label for="fTrash">Outtakes (Trash)<input type="file" id="fTrash" accept="image/*,video/*" multiple><span class="hint">Blurry, chaotic, rejects. They go in the Trash.</span></label>
+            <label for="fTrash">Outtakes (Trash)<input type="file" id="fTrash" accept="image/*,video/*,.mp4,.mov,.m4v,.webm" multiple><span class="hint">Blurry, chaotic, rejects. They go in the Trash.</span></label>
           </div>
           <div class="prog" aria-hidden="true"><i id="progBar"></i></div>
           <div class="actions">
@@ -969,7 +969,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
         <form class="form" id="stashForm" autocomplete="off">
           <div class="row">
             <label for="fStashPw">Password<input type="text" id="fStashPw" placeholder="leave blank to keep the current one"><span class="hint" id="stashPwHint">Not case-sensitive. Share it however you want.</span></label>
-            <label for="fStash">Add to the stash<input type="file" id="fStash" accept="image/*,video/*" multiple><span class="hint">Lives in Lillenskap HD → DO NOT OPEN.</span></label>
+            <label for="fStash">Add to the stash<input type="file" id="fStash" accept="image/*,video/*,.mp4,.mov,.m4v,.webm" multiple><span class="hint">Lives in Lillenskap HD → DO NOT OPEN.</span></label>
           </div>
           <div class="actions"><span class="status" id="stashStatus" role="status"></span><button type="submit" class="btn def" id="fStashSave">Save Stash</button></div>
         </form>
@@ -1689,8 +1689,8 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
 
   /* ---- city post feed: every upload is its own post, newest first (Tumblr-style) ---- */
   const FEED_KINDS = [
-    ["photo","Photo / set","image/*"],["phone","iPhone (pics + clips)","image/*,video/*"],["polaroid","Polaroid","image/*"],
-    ["video","Video","video/*"],["gif","GIF","image/gif"],["scan","Scan (flyer, ticket, wristband)","image/*"],
+    ["photo","Photo / video","image/*,video/*,.mp4,.mov,.m4v,.webm"],["phone","iPhone (pics + clips)","image/*,video/*,.mp4,.mov,.m4v,.webm"],["polaroid","Polaroid","image/*"],
+    ["video","Video (MP4, MOV)","video/*,.mp4,.mov,.m4v,.webm"],["gif","GIF","image/gif"],["scan","Scan (flyer, ticket, wristband)","image/*,video/*,.mp4,.mov,.m4v,.webm"],
     ["youtube","YouTube",""],["instagram","Instagram",""],["x","X post",""],["tiktok","TikTok",""],
     ["text","Text",""],["quote","Quote",""],["link","Link",""],["chat","Chat",""],
     ["audio","Audio","audio/*"],["voice","Voice memo","audio/*"],["ask","Ask",""],["poll","Poll",""],
@@ -2041,7 +2041,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
         const media = [];
         for (let i = 0; i < fl.length; i++){
           st.textContent = fl.length > 1 ? `Uploading ${i+1} of ${fl.length}…` : "Uploading…";
-          const file = /^(image|video)\//.test(fl[i].type) ? await prepare(fl[i]) : fl[i];
+          const f0 = fixType(fl[i]), file = /^(image|video)\//.test(f0.type) ? await prepare(f0) : f0;
           if (file.size > 50 * 1048576) throw {code:"too_large"};
           const r = await assets.upload(file);
           media.push({id:r.id, type:r.contentType || file.type, name:file.name});
@@ -2867,7 +2867,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     const drop = el("div","adm-drop");
     const tgt = el("select"); tgt.id = "dropTarget"; tgt.setAttribute("aria-label","Upload into");
     FOLDERS.forEach(([k,n]) => { const o = el("option",null,n); o.value = k; tgt.append(o); });
-    const fi = el("input"); fi.type = "file"; fi.multiple = true; fi.accept = "image/*,video/*"; fi.id = "dropFiles"; fi.className = "sr";
+    const fi = el("input"); fi.type = "file"; fi.multiple = true; fi.accept = "image/*,video/*,.mp4,.mov,.m4v,.webm"; fi.id = "dropFiles"; fi.className = "sr";
     const fl = el("label","btn"); fl.htmlFor = "dropFiles"; fl.textContent = "Choose Files";
     const dl = el("div","adm-drop-l"); dl.append(el("strong",null,"Drop photos & clips here"), el("span",null," or "), fl, el("span",null," → into "), tgt);
     drop.append(dl, el("div","hint","Big photos are shrunk automatically. iPhone HEIC photos are converted when this browser can read them (Safari can). Clips must be under 20 MB."), fi);
@@ -3165,13 +3165,13 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     const grid = el("div","ptn-grid");
     [["photos","Photos","camera shots"],["phone","iPhone","pics + clips"],["polaroids","Polaroids","scans or pics"],["trash","Trash","outtakes"]].forEach(([field, label, sub]) => {
       const id = "ptn-" + field;
-      const inp = el("input"); inp.type = "file"; inp.id = id; inp.multiple = true; inp.accept = field === "polaroids" ? "image/*" : "image/*,video/*"; inp.className = "sr";
+      const inp = el("input"); inp.type = "file"; inp.id = id; inp.multiple = true; inp.accept = field === "polaroids" ? "image/*" : "image/*,video/*,.mp4,.mov,.m4v,.webm"; inp.className = "sr";
       const lab = el("label","ptn-btn ptn-" + field); lab.htmlFor = id;
       lab.append(el("span","ptn-l",label), el("span","ptn-s",sub), el("span","ptn-n", nItems(mediaList(p[field]).length)));
       inp.addEventListener("change", () => { enqueue([...inp.files], pid, field); inp.value = ""; });
       grid.append(inp, lab);
     });
-    { const id = "ptn-inbox"; const inp = el("input"); inp.type = "file"; inp.id = id; inp.multiple = true; inp.accept = "image/*,video/*"; inp.className = "sr";
+    { const id = "ptn-inbox"; const inp = el("input"); inp.type = "file"; inp.id = id; inp.multiple = true; inp.accept = "image/*,video/*,.mp4,.mov,.m4v,.webm"; inp.className = "sr";
       const lab = el("label","ptn-btn ptn-inbox"); lab.htmlFor = id; lab.append(el("span","ptn-l","Dump it all"), el("span","ptn-s","into the Inbox, sort later"), el("span","ptn-n", nItems(mediaList(p.inbox).length)));
       inp.addEventListener("change", () => { enqueue([...inp.files], pid, "inbox"); inp.value = ""; });
       grid.prepend(inp, lab); }
@@ -3306,7 +3306,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
           for (let n = 0; n < picks.length; n++){
             const it = picks[n]; if (it.media) continue;   // already uploaded on an earlier try
             st.textContent = picks.length > 1 ? `Uploading ${n + 1} of ${picks.length}…` : "Uploading…";
-            const file = /^(image|video)\//.test(it.file.type) ? await prepare(it.file) : it.file;
+            const f0 = fixType(it.file), file = /^(image|video)\//.test(f0.type) ? await prepare(f0) : f0;
             if (file.size > 50 * 1048576) throw {code:"too_large"};
             const r = await assets.upload(file); it.media = {id:r.id, type:r.contentType || file.type, name:file.name};
           }
@@ -3502,9 +3502,16 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
   function loadImg(file){
     return new Promise((res, rej) => { const u = URL.createObjectURL(file); const im = new Image(); im.onload = () => res({im, u}); im.onerror = () => { URL.revokeObjectURL(u); rej(new Error("decode")); }; im.src = u; });
   }
+  function fixType(file){
+    if (file.type && file.type !== "application/octet-stream") return file;
+    const ext = (String(file.name || "").match(/\.([a-z0-9]+)$/i) || [])[1];
+    const t = {mp4:"video/mp4", m4v:"video/mp4", mov:"video/quicktime", webm:"video/webm", jpg:"image/jpeg", jpeg:"image/jpeg", png:"image/png", gif:"image/gif", webp:"image/webp", heic:"image/heic", heif:"image/heif"}[String(ext || "").toLowerCase()];
+    return t ? new File([file], file.name, {type: t, lastModified: file.lastModified}) : file;
+  }
   async function prepare(file){
+    file = fixType(file);
     const isVid = /^video\//.test(file.type);
-    if (isVid){ if (file.size > 20 * 1048576) throw {code:"video_big"}; return file; }
+    if (isVid){ if (file.size > 50 * 1048576) throw {code:"video_big"}; return file; }
     if (/gif|svg/.test(file.type)){ if (file.size > 20 * 1048576) throw {code:"too_large"}; return file; }
     const heic = isHeic(file);
     if (!heic && file.size <= 6 * 1048576) {
@@ -3521,7 +3528,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     if (!out) throw {code:"transform_error"};
     return new File([out], file.name.replace(/\.[^.]+$/, "") + ".jpg", {type:"image/jpeg"});
   }
-  const qWhy = (e) => ({heic:"HEIC this browser can't read. Export as JPG or use Safari.", video_big:"Clip over 20 MB. Export a shorter or smaller version.", too_large:"Over 20 MB.", quota_exceeded:"Storage is full.", invalid_request:"File type not supported.", not_granted:"Uploading isn't allowed here."}[e && e.code] || "Upload failed.");
+  const qWhy = (e) => ({heic:"HEIC this browser can't read. Export as JPG or use Safari.", video_big:"Video over 50 MB. Export a shorter or smaller version.", too_large:"Over 20 MB.", quota_exceeded:"Storage is full.", invalid_request:"File type not supported.", not_granted:"Uploading isn't allowed here."}[e && e.code] || "Upload failed.");
   async function runQueue(){
     if (queueBusy || !assets || !db) return;
     queueBusy = true;
@@ -3531,7 +3538,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
         try {
           q.state = "working"; q.msg = "preparing…"; repaintQueue();
           const f = await prepare(q.file);
-          if (f !== q.file){ q.msg = `shrunk to ${(f.size/1048576).toFixed(1)} MB, uploading…`; } else q.msg = "uploading…";
+          if (f.size !== q.file.size){ q.msg = `shrunk to ${(f.size/1048576).toFixed(1)} MB, uploading…`; } else q.msg = "uploading…";
           repaintQueue();
           const r = await assets.upload(f);
           const rec = postById(q.pid); if (!rec) throw {code:"gone"};
@@ -3834,7 +3841,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
       onDone && onDone();
       return {id:r.id, type:r.contentType || file.type, name:file.name};
     }
-    const why = (e) => ({quota_exceeded:"Storage is full. Delete an old post or use smaller files.", invalid_request:"That file type isn't supported. Try JPG, PNG, HEIC exported as JPG, or MP4.", too_large:"That file is over 20 MB. Export a smaller version.", not_granted:"Uploading isn't allowed in this view.", heic:"That picture is HEIC, which most browsers can't show. Export it as JPG first."}[e && e.code] || "Upload failed. Try again.");
+    const why = (e) => ({quota_exceeded:"Storage is full. Delete an old post or use smaller files.", invalid_request:"That file type isn't supported. Try JPG, PNG, HEIC exported as JPG, or MP4.", too_large:"That file is over 50 MB. Export a smaller version.", not_granted:"Uploading isn't allowed in this view.", heic:"That picture is HEIC, which most browsers can't show. Export it as JPG first."}[e && e.code] || "Upload failed. Try again.");
 
     $("postForm").addEventListener("submit", async (ev) => {
       ev.preventDefault();
