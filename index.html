@@ -1667,7 +1667,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
       keep.forEach(k => openWin(itemFor(k), false));
     });
     root.addEventListener("keydown", (e) => { if (e.key === "Escape" && !floatMode()){ let top = null; wins.forEach(x => { if (!top || +x.style.zIndex > +top.style.zIndex) top = x; }); if (top) closeWin(top.dataset.key); } });
-    return {root, open: (k) => openWin(itemFor(k), true), has: (k) => !!itemFor(k)};
+    return {root, open: (k) => openWin(itemFor(k), true), has: (k) => !!itemFor(k), close: (k) => closeWin(k), openKeys: () => [...wins.keys()]};
   }
 
   // grid of clickable tiles; registers each file in the desk's media index
@@ -1829,7 +1829,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
   function feedWin(p, id, feed){
     const cityLc = (p.city || "untitled").toLowerCase();
     const n = feed.length;
-    const fw = mkWin(cityLc, [fmtDate(p.date), p.venue].filter(Boolean).join(" · "), `${n} post${n === 1 ? "" : "s"}`);
+    const fw = mkWin(`${shortDate(p.date)} ${cityLc}`.trim(), [fmtDate(p.date), p.venue].filter(Boolean).join(" · "), `${n} post${n === 1 ? "" : "s"}`);
     fw.body.classList.add("feedbody"); fw.w.classList.add("feedwin");   // no backdrop: the post windows float on the wallpaper
     if (p.line){
       const line = el("div","line"); line.append(miniAvatar());
@@ -2280,7 +2280,13 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
   function openFinder(key){
     if (!key) return;
     if (!finder){ finderWanted = key; return; }
-    if (finder.has(key)) { finder.open(key); if (/^c:[^/]+$/.test(key) && finder.has(key + "/posts")) finder.open(key + "/posts"); return; }
+    const cm = String(key).match(/^c:([^/]+)$/);
+    if (cm && finder.has(key + "/posts")){
+      finder.openKeys().filter(k => /^c:/.test(k) && !k.startsWith("c:" + cm[1] + "/") && k !== key).forEach(k => finder.close(k));
+      if (finder.openKeys().includes(key)) finder.close(key);   // no folder step: just the city's content
+      finder.open(key + "/posts"); return;
+    }
+    if (finder.has(key)) { finder.open(key); return; }
     const name = key.startsWith("c:") ? key.slice(2).replace(/-/g, " ") : key;
     macDialog("Finder", (body) => { const a = el("div","alert"); a.append(el("div","stop","?")); const m = el("p",null,`Lillenskap hasn't been to “${name}”. Pick a date folder from the Tour.`); m.style.margin = "6px 0 0"; a.append(m); body.append(a); });
   }
@@ -2324,7 +2330,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
         if (k.badge) ic.append(el("em","nbadge", String(k.badge)));
         if (k.locked){ ic.append(el("span","lockb")); b.classList.add("locked"); }
         b.append(ic, el("span",null,k.label));
-        b.addEventListener("click", () => { setHashFor(k.key); ref.d && ref.d.open(k.key); });
+        b.addEventListener("click", () => { setHashFor(k.key); if (/^c:[^/]+$/.test(k.key)) openFinder(k.key); else if (ref.d) ref.d.open(k.key); });
         g.append(b);
       });
       return g;
@@ -2396,7 +2402,12 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
         else w.body.append(el("p","empty-trash", empty));
         return w.w;
       }});
-      add({key: base + "/posts", width:BOARD_REF, build: locked ? lockedWin("Posts") : () => feedWin(p, id, feed)});
+      add({key: base + "/posts", width: locked ? 600 : BOARD_REF, build: locked ? () => {
+        const w = mkWin(label, [fmtDate(p.date), p.venue].filter(Boolean).join(" · "), "locked");
+        if (p.line){ const line = el("div","line"); line.append(miniAvatar()); const lp = el("p"); lp.append(el("span","who","Lillenskap posted:"), document.createTextNode(p.line)); line.append(lp); w.body.append(line); }
+        w.body.append(lockAlert(`${label} opens the morning after the show${unlockWhen(p) ? ` (${unlockWhen(p)})` : ""}.`));
+        return w.w;
+      } : () => feedWin(p, id, feed)});
       mediaFolder(base + "/photos", "Photos", photos, "IMG", "grid", "photos", 640, "No photos yet.");
       mediaFolder(base + "/phone", "iPhone", phone, "IMG_E", "grid tall", "phone", 540, "No iPhone pics yet.");
       mediaFolder(base + "/pola", "Polaroids", polas, "POLA", "grid pola", "polaroids", 620, "No polaroids yet.");
