@@ -889,7 +889,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
 
 <div class="menubar" role="navigation" aria-label="Menu bar">
   <span class="cam" id="menuFace" aria-hidden="true">📷</span>
-  <b>Lillenskap</b><button type="button" class="mb" id="tourBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="tourMenu">Tour</button><button type="button" class="mb" id="fileBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="fileMenu">File</button><button type="button" class="mb" id="editBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="editMenu">Edit</button><button type="button" class="mb hide-sm" id="viewBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="viewMenu">View</button><button type="button" class="mb" id="specialBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="specialMenu">Special</button>
+  <b>Lillenskap</b><button type="button" class="mb" id="tourBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="tourMenu">Tour</button><button type="button" class="mb" hidden id="fileBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="fileMenu">File</button><button type="button" class="mb" hidden id="editBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="editMenu">Edit</button><button type="button" class="mb hide-sm" hidden id="viewBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="viewMenu">View</button><button type="button" class="mb" hidden id="specialBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="specialMenu">Special</button>
   <span class="grow"></span>
   <span id="clock">12:00 AM</span>
 </div>
@@ -3552,6 +3552,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     const m = $("tourMenu"); m.textContent = "";
     const allM = el("a",null); allM.href = "#all"; allM.setAttribute("role","menuitem"); allM.append(el("span",null,"All Cities")); if (!cur) allM.setAttribute("aria-current","page"); m.append(allM, el("hr"));
     list.forEach(c => { const a = cityLink(c, null, cur); a.setAttribute("role","menuitem"); a.append(el("span",null,c.city), el("small",null,shortDate(c.date))); m.append(a); });
+    if (typeof tourExtras === "function") tourExtras(m);
     $("aboutWin").hidden = !!cur; if (!cur) requestAnimationFrame(fitAboutLine);
     document.body.dataset.city = cur;
     applyShowNight();
@@ -3653,6 +3654,13 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
   mItem(specialM, "About This Macintosh", aboutMac);
   const cpItem = mItem(specialM, "Control Panels", () => { location.hash = "#admin"; }); cpItem.hidden = true;
   const ptItem = mItem(specialM, "Post Tonight", () => { location.hash = "#post"; }); ptItem.hidden = true;
+  // with File / Edit / View / Special gone from the menu bar, Tour holds: Show All Windows, and for the crew Post Tonight + Control Panels
+  function tourExtras(m){
+    const item = (label, fn) => { const b = el("button",null); b.type = "button"; b.setAttribute("role","menuitem"); b.append(el("span",null,label)); b.addEventListener("click", fn); m.append(b); return b; };
+    m.append(el("hr"));
+    item("Show All Windows", () => { document.querySelectorAll(".win.hiddenwin, .win.wshade").forEach(w => w.classList.remove("hiddenwin","wshade")); hiddenWins.clear(); requestAnimationFrame(fitAboutLine); });
+    if (canEdit){ m.append(el("hr")); item("Post Tonight", () => { location.hash = "#post"; }); item("Control Panels", () => { location.hash = "#admin"; }); }
+  }
 
   // small Mac dialog, fixed on screen
   function macDialog(title, buildBody, wide){
