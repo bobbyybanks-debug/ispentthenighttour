@@ -2119,10 +2119,10 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
       try {
         const media = [];
         for (let i = 0; i < fl.length; i++){
-          st.textContent = fl.length > 1 ? `Uploading ${i+1} of ${fl.length}…` : "Uploading…";
+          const lab = fl.length > 1 ? `Uploading ${i+1} of ${fl.length}…` : "Uploading…"; st.textContent = lab;
           const f0 = fixType(fl[i]), file = /^(image|video)\//.test(f0.type) ? await prepare(f0) : f0;
-          if (file.size > 50 * 1048576) throw {code:"too_large"};
-          const r = await assets.upload(file);
+          if (file.size > (assets && assets.maxBytes || 1073741824)) throw {code:"too_large"};
+          const r = await assets.upload(file, {onProgress: (x) => { st.textContent = `${lab} ${Math.round(x * 100)}%`; }});
           media.push({id:r.id, type:r.contentType || file.type, name:file.name});
         }
         // each file is its own post
@@ -3384,10 +3384,10 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
           const picks = S.ord.map(i => S.items[i]);
           for (let n = 0; n < picks.length; n++){
             const it = picks[n]; if (it.media) continue;   // already uploaded on an earlier try
-            st.textContent = picks.length > 1 ? `Uploading ${n + 1} of ${picks.length}…` : "Uploading…";
+            const lab = picks.length > 1 ? `Uploading ${n + 1} of ${picks.length}…` : "Uploading…"; st.textContent = lab;
             const f0 = fixType(it.file), file = /^(image|video)\//.test(f0.type) ? await prepare(f0) : f0;
-            if (file.size > 50 * 1048576) throw {code:"too_large"};
-            const r = await assets.upload(file); it.media = {id:r.id, type:r.contentType || file.type, name:file.name};
+            if (file.size > (assets && assets.maxBytes || 1073741824)) throw {code:"too_large"};
+            const r = await assets.upload(file, {onProgress: (x) => { st.textContent = `${lab} ${Math.round(x * 100)}% (keep this page open)`; }}); it.media = {id:r.id, type:r.contentType || file.type, name:file.name};
           }
           const now = Date.now(), N = picks.length, pend = !!(settings.approval && !isOwnerV);
           // the feed shows newest first, so number 1 gets the latest time and lands on top
@@ -3590,7 +3590,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
   async function prepare(file){
     file = fixType(file);
     const isVid = /^video\//.test(file.type);
-    if (isVid){ if (file.size > 50 * 1048576) throw {code:"video_big"}; return file; }
+    if (isVid){ if (file.size > (assets && assets.maxBytes || 1073741824)) throw {code:"video_big"}; return file; }
     if (/gif|svg/.test(file.type)){ if (file.size > 20 * 1048576) throw {code:"too_large"}; return file; }
     const heic = isHeic(file);
     if (!heic && file.size <= 6 * 1048576) {
@@ -3607,7 +3607,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     if (!out) throw {code:"transform_error"};
     return new File([out], file.name.replace(/\.[^.]+$/, "") + ".jpg", {type:"image/jpeg"});
   }
-  const qWhy = (e) => ({heic:"HEIC this browser can't read. Export as JPG or use Safari.", video_big:"Video over 50 MB. Export a shorter or smaller version.", too_large:"Over 20 MB.", quota_exceeded:"Storage is full.", invalid_request:"File type not supported.", not_granted:"Uploading isn't allowed here."}[e && e.code] || "Upload failed.");
+  const qWhy = (e) => ({heic:"HEIC this browser can't read. Export as JPG or use Safari.", video_big:"Video over 1 GB. Export a shorter or smaller version.", too_large:"Over 1 GB.", quota_exceeded:"Storage is full.", invalid_request:"File type not supported.", not_granted:"Uploading isn't allowed here."}[e && e.code] || "Upload failed.");
   async function runQueue(){
     if (queueBusy || !assets || !db) return;
     queueBusy = true;
@@ -3619,7 +3619,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
           const f = await prepare(q.file);
           if (f.size !== q.file.size){ q.msg = `shrunk to ${(f.size/1048576).toFixed(1)} MB, uploading…`; } else q.msg = "uploading…";
           repaintQueue();
-          const r = await assets.upload(f);
+          const r = await assets.upload(f, {onProgress: (x) => { q.msg = `uploading… ${Math.round(x * 100)}%`; repaintQueue(); }});
           const rec = postById(q.pid); if (!rec) throw {code:"gone"};
           const item = {id:r.id, type:r.contentType || f.type, name:f.name};
           if (settings.approval && !isOwnerV) item.pending = true;
@@ -3920,7 +3920,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
       onDone && onDone();
       return {id:r.id, type:r.contentType || file.type, name:file.name};
     }
-    const why = (e) => ({quota_exceeded:"Storage is full. Delete an old post or use smaller files.", invalid_request:"That file type isn't supported. Try JPG, PNG, HEIC exported as JPG, or MP4.", too_large:"That file is over 50 MB. Export a smaller version.", not_granted:"Uploading isn't allowed in this view.", heic:"That picture is HEIC, which most browsers can't show. Export it as JPG first."}[e && e.code] || "Upload failed. Try again.");
+    const why = (e) => ({quota_exceeded:"Storage is full. Delete an old post or use smaller files.", invalid_request:"That file type isn't supported. Try JPG, PNG, HEIC exported as JPG, or MP4.", too_large:"That file is over 1 GB. Export a smaller version.", not_granted:"Uploading isn't allowed in this view.", heic:"That picture is HEIC, which most browsers can't show. Export it as JPG first."}[e && e.code] || "Upload failed. Try again.");
 
     $("postForm").addEventListener("submit", async (ev) => {
       ev.preventDefault();
