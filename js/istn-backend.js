@@ -129,7 +129,7 @@
   /* ---------------- assets ---------------- */
   const hex = () => { const a = new Uint8Array(16); crypto.getRandomValues(a); return Array.from(a, b => b.toString(16).padStart(2, "0")).join(""); };
   const pubUrl = (id) => "/" + DIR + "/" + id;   // served by the site (vercel.json rewrites to storage)
-  const MAX_UPLOAD = 1024 * 1024 * 1024;   // 1 GB
+  const MAX_UPLOAD = 5 * 1024 * 1024 * 1024;   // 5 GB
   const CHUNK = 6 * 1024 * 1024;             // Supabase resumable uploads need exactly 6 MB pieces
   const b64 = (v) => btoa(unescape(encodeURIComponent(v)));
   // resumable (TUS) upload: sends the file in 6 MB pieces, retries a piece if the connection drops

@@ -1016,6 +1016,8 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
   const $ = (id) => document.getElementById(id);
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
   const blob = (id) => "/_blob/" + encodeURIComponent(id);
+  // videos stream straight from storage (big files, byte-range seeking) instead of through the site's /_blob proxy
+  const vblob = (id) => "https://zppwfpgsqwwljvgvtnri.supabase.co/storage/v1/object/public/media/_blob/" + encodeURIComponent(id);
   const AVATAR_SVG = '<svg viewBox="0 0 24 24" fill="#8a8a8a" aria-hidden="true"><circle cx="12" cy="8" r="5"/><path d="M2 23c0-6 4.5-9 10-9s10 3 10 9z"/></svg>';
 
   let site = {};       // site/about + avatar
@@ -1362,7 +1364,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     const t = el("div","tile");
     const f = el(opts.onOpen ? "button" : "div","frame");
     const isVid = String(m.type||"").startsWith("video/");
-    if (isVid){ const v = el("video"); v.src = blob(m.id); v.muted = true; v.playsInline = true; v.preload = "metadata"; if (!opts.onOpen) v.controls = true; f.append(v); if (opts.onOpen) f.append(el("span","vplay")); }
+    if (isVid){ const v = el("video"); v.src = vblob(m.id); v.muted = true; v.playsInline = true; v.preload = "metadata"; if (!opts.onOpen) v.controls = true; f.append(v); if (opts.onOpen) f.append(el("span","vplay")); }
     else { const im = el("img"); im.src = blob(m.id); im.alt = name; im.loading = "lazy"; f.append(im); }
     if (opts.onOpen){ f.type = "button"; f.setAttribute("aria-label","Open " + name); f.addEventListener("click", () => opts.onOpen(m, name)); }
     const cap = typeof m.caption === "string" ? m.caption.trim() : "";
@@ -1457,7 +1459,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
       });
       body.append(g2);
     } else if (recap){
-      const r = el("div","recap"); const v = el("video"); v.src = blob(recap.id); v.controls = true; v.playsInline = true; v.preload = "metadata"; r.append(v); body.append(r);
+      const r = el("div","recap"); const v = el("video"); v.src = vblob(recap.id); v.controls = true; v.playsInline = true; v.preload = "metadata"; r.append(v); body.append(r);
     } else {
       body.append(el("div","recap empty","▶ RECAP.MOV · coming soon"));
     }
@@ -1571,7 +1573,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
       return {key:k, label:r.name, width: r.vid ? 460 : 560, build(){
         const w = mkWin(r.name, r.where, r.vid ? "movie" : "picture");
         w.body.classList.add("mbody");
-        if (r.vid){ w.body.classList.add("qbody"); w.body.append(player(blob(r.m.id))); }
+        if (r.vid){ w.body.classList.add("qbody"); w.body.append(player(vblob(r.m.id))); }
         else {
           const im = el("img"); im.src = blob(r.m.id); im.alt = (r.m.caption || r.name); w.body.append(im);
           const infoR = w.w.querySelector(".info span:last-child");
@@ -1829,7 +1831,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     const a = el("article","fpost k-" + e.kind);
     const media = mediaList(e.media), cap = String(e.caption || "").trim();
     const pic = (m) => {
-      if (String(m.type || "").startsWith("video/")){ const v = el("video"); v.src = blob(m.id); v.controls = true; v.playsInline = true; v.preload = "metadata"; return v; }
+      if (String(m.type || "").startsWith("video/")){ const v = el("video"); v.src = vblob(m.id); v.controls = true; v.playsInline = true; v.preload = "metadata"; return v; }
       const im = el("img"); im.src = blob(m.id); im.alt = cap; im.loading = e.kind === "phone" ? "eager" : "lazy"; im.draggable = false; return im;
     };
     const out = (u, cls) => { const l = el("a", cls); l.href = u; l.target = "_blank"; l.rel = "noopener noreferrer"; return l; };
@@ -1839,8 +1841,8 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
         const m = media[0]; if (!m) break;
         const isVid = String(m.type || "").startsWith("video/");
         if (e.kind === "polaroid"){ const g = el("div","fp-pola"); const f = el("div","fp-pf"); f.append(pic(m)); g.append(f); a.append(g); }
-        else if (e.kind === "video"){ const b = el("div","fp-vid"); b.append(player(blob(m.id))); a.append(b); }
-        else { const g = el("div","fp-media n1" + (e.kind === "phone" ? " one-tall" : "")); g.append(isVid ? player(blob(m.id)) : pic(m)); if (e.kind === "gif") g.append(el("span","fp-badge","GIF")); a.append(g); }
+        else if (e.kind === "video"){ const b = el("div","fp-vid"); b.append(player(vblob(m.id))); a.append(b); }
+        else { const g = el("div","fp-media n1" + (e.kind === "phone" ? " one-tall" : "")); g.append(isVid ? player(vblob(m.id)) : pic(m)); if (e.kind === "gif") g.append(el("span","fp-badge","GIF")); a.append(g); }
         break;
       }
       case "audio": case "voice": {
@@ -2121,7 +2123,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
         for (let i = 0; i < fl.length; i++){
           const lab = fl.length > 1 ? `Uploading ${i+1} of ${fl.length}…` : "Uploading…"; st.textContent = lab;
           const f0 = fixType(fl[i]), file = /^(image|video)\//.test(f0.type) ? await prepare(f0) : f0;
-          if (file.size > (assets && assets.maxBytes || 1073741824)) throw {code:"too_large"};
+          if (file.size > (assets && assets.maxBytes || 5368709120)) throw {code:"too_large"};
           const r = await assets.upload(file, {onProgress: (x) => { st.textContent = `${lab} ${Math.round(x * 100)}%`; }});
           media.push({id:r.id, type:r.contentType || file.type, name:file.name});
         }
@@ -2213,7 +2215,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     });
     if (recap) items.push({key:"vf", icon:"movie", label:"RECAP.MOV", width:460, build(){
       const vw = mkWin("RECAP.MOV", cityLc, "uploaded"); vw.body.classList.add("vbody");
-      vw.body.append(player(blob(recap.id))); return vw.w;
+      vw.body.append(player(vblob(recap.id))); return vw.w;
     }});
     if (!videos.length && !recap) items.push({key:"v0", icon:"movie", label:"RECAP.MOV", width:420, build(){
       const vw = mkWin("RECAP.MOV", el("span","soon","coming soon"), cityLc); vw.body.append(el("div","recap empty","▶ RECAP.MOV · coming soon")); return vw.w;
@@ -2531,7 +2533,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
         if (files.length) w.body.append(iconGrid(files)); else w.body.append(el("p","empty-trash","Recap coming soon."));
         return w.w;
       }});
-      if (recap && !locked) add({key: base + "/vf", width:460, build(){ const vw = mkWin("RECAP.MOV", pathEl(where("Recaps")), "uploaded"); vw.body.classList.add("vbody"); vw.body.append(player(blob(recap.id))); vw.w.classList.add("mediawin"); return vw.w; }});
+      if (recap && !locked) add({key: base + "/vf", width:460, build(){ const vw = mkWin("RECAP.MOV", pathEl(where("Recaps")), "uploaded"); vw.body.classList.add("vbody"); vw.body.append(player(vblob(recap.id))); vw.w.classList.add("mediawin"); return vw.w; }});
       if (!locked) videos.forEach((u, i) => {
         const name = `RECAP_${String(i+1).padStart(2,"0")}.MOV`;
         add({key: base + "/v" + i, width:720, build(){
@@ -2985,7 +2987,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
   function thumb(pid, field, m, i, n){
     const t = el("div","adm-th"); t.dataset.id = m.id; t.draggable = true;
     const f = el("div","adm-tf");
-    if (isVidM(m)){ const v = el("video"); v.src = blob(m.id); v.muted = true; v.preload = "metadata"; v.playsInline = true; f.append(v, el("span","vplay")); }
+    if (isVidM(m)){ const v = el("video"); v.src = vblob(m.id); v.muted = true; v.preload = "metadata"; v.playsInline = true; f.append(v, el("span","vplay")); }
     else { const im = el("img"); im.src = blob(m.id); im.alt = m.name || ""; im.loading = "lazy"; im.draggable = false; f.append(im); }
     if (i === 0 && field !== "trash" && field !== "inbox") f.append(el("span","adm-cover","COVER"));
     const bd = m.pending ? "pending" : m.hidden ? "hidden" : (m.revealAt && m.revealAt > nowMs()) ? "scheduled" : "";
@@ -3146,7 +3148,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
       const r = el("div","adm-delrow");
       const f = el("div","adm-tf sm");
       if (m.link) f.append(el("span","adm-linkic","▶"));
-      else if (isVidM(m)){ const v = el("video"); v.src = blob(m.id); v.muted = true; v.preload = "metadata"; f.append(v); }
+      else if (isVidM(m)){ const v = el("video"); v.src = vblob(m.id); v.muted = true; v.preload = "metadata"; f.append(v); }
       else { const im = el("img"); im.src = blob(m.id); im.alt = ""; im.loading = "lazy"; f.append(im); }
       const left = Math.max(0, 30 - Math.floor((Date.now() - (m.deletedAt || 0)) / 864e5));
       const tx = el("div","adm-deltx"); tx.append(el("span",null, m.link ? "recap link" : (m.name || "file")), el("small",null, `${city} · ${(FOLDERS.find(x => x[0] === m.from) || [m.from, m.from === "videos" ? "Recaps" : m.from])[1]} · ${left} day${left === 1 ? "" : "s"} left`));
@@ -3386,7 +3388,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
             const it = picks[n]; if (it.media) continue;   // already uploaded on an earlier try
             const lab = picks.length > 1 ? `Uploading ${n + 1} of ${picks.length}…` : "Uploading…"; st.textContent = lab;
             const f0 = fixType(it.file), file = /^(image|video)\//.test(f0.type) ? await prepare(f0) : f0;
-            if (file.size > (assets && assets.maxBytes || 1073741824)) throw {code:"too_large"};
+            if (file.size > (assets && assets.maxBytes || 5368709120)) throw {code:"too_large"};
             const r = await assets.upload(file, {onProgress: (x) => { st.textContent = `${lab} ${Math.round(x * 100)}% (keep this page open)`; }}); it.media = {id:r.id, type:r.contentType || file.type, name:file.name};
           }
           const now = Date.now(), N = picks.length, pend = !!(settings.approval && !isOwnerV);
@@ -3590,7 +3592,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
   async function prepare(file){
     file = fixType(file);
     const isVid = /^video\//.test(file.type);
-    if (isVid){ if (file.size > (assets && assets.maxBytes || 1073741824)) throw {code:"video_big"}; return file; }
+    if (isVid){ if (file.size > (assets && assets.maxBytes || 5368709120)) throw {code:"video_big"}; return file; }
     if (/gif|svg/.test(file.type)){ if (file.size > 20 * 1048576) throw {code:"too_large"}; return file; }
     const heic = isHeic(file);
     if (!heic && file.size <= 6 * 1048576) {
@@ -3607,7 +3609,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     if (!out) throw {code:"transform_error"};
     return new File([out], file.name.replace(/\.[^.]+$/, "") + ".jpg", {type:"image/jpeg"});
   }
-  const qWhy = (e) => ({heic:"HEIC this browser can't read. Export as JPG or use Safari.", video_big:"Video over 1 GB. Export a shorter or smaller version.", too_large:"Over 1 GB.", quota_exceeded:"Storage is full.", invalid_request:"File type not supported.", not_granted:"Uploading isn't allowed here."}[e && e.code] || "Upload failed.");
+  const qWhy = (e) => ({heic:"HEIC this browser can't read. Export as JPG or use Safari.", video_big:"Video over 5 GB. Export a shorter or smaller version.", too_large:"Over 5 GB.", quota_exceeded:"Storage is full.", invalid_request:"File type not supported.", not_granted:"Uploading isn't allowed here."}[e && e.code] || "Upload failed.");
   async function runQueue(){
     if (queueBusy || !assets || !db) return;
     queueBusy = true;
@@ -3920,7 +3922,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
       onDone && onDone();
       return {id:r.id, type:r.contentType || file.type, name:file.name};
     }
-    const why = (e) => ({quota_exceeded:"Storage is full. Delete an old post or use smaller files.", invalid_request:"That file type isn't supported. Try JPG, PNG, HEIC exported as JPG, or MP4.", too_large:"That file is over 1 GB. Export a smaller version.", not_granted:"Uploading isn't allowed in this view.", heic:"That picture is HEIC, which most browsers can't show. Export it as JPG first."}[e && e.code] || "Upload failed. Try again.");
+    const why = (e) => ({quota_exceeded:"Storage is full. Delete an old post or use smaller files.", invalid_request:"That file type isn't supported. Try JPG, PNG, HEIC exported as JPG, or MP4.", too_large:"That file is over 5 GB. Export a smaller version.", not_granted:"Uploading isn't allowed in this view.", heic:"That picture is HEIC, which most browsers can't show. Export it as JPG first."}[e && e.code] || "Upload failed. Try again.");
 
     $("postForm").addEventListener("submit", async (ev) => {
       ev.preventDefault();
