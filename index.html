@@ -279,17 +279,19 @@ body.shownight .hero .body{animation-duration:.8s}
 .qtp-btn:focus-visible,.qtp-big:focus-visible{outline:2px solid var(--sel);outline-offset:2px}
 .qtp-seek{flex:1;min-width:0;accent-color:#3333cc;height:16px}
 .qtp-time{font-family:var(--f-mono);font-size:18px;font-variant-numeric:tabular-nums;white-space:nowrap}
-.fullv{position:fixed;inset:0;z-index:100000;background:#000;display:flex;align-items:center;justify-content:center;touch-action:pan-y}
-.fullv-stage{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:44px 56px}
-.fullv-stage img,.fullv-stage video{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;display:block;image-rendering:auto}
-.fullv-x{position:absolute;top:12px;right:12px;width:40px;height:40px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.5);color:#fff;font:700 18px/1 var(--f-sys);cursor:pointer;z-index:2}
-.fullv-nav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:64px;border:0;background:rgba(255,255,255,.12);color:#fff;font:400 40px/1 var(--f-sys);cursor:pointer;z-index:2}
-.fullv-prev{left:6px}.fullv-next{right:6px}
-.fullv-nav:hover,.fullv-x:hover{background:rgba(255,255,255,.28)}
-.fullv-n{position:absolute;bottom:12px;left:0;right:0;text-align:center;color:#ddd;font:12px var(--f-sys);pointer-events:none}
+.fullv{position:fixed;inset:0;z-index:100000;background:rgba(14,10,40,.72);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);display:flex;align-items:center;justify-content:center;touch-action:pan-y;animation:fullvIn .18s ease-out}
+@keyframes fullvIn{from{background:rgba(14,10,40,0)}}
+.fullv-stage{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:40px 64px}
+.fullv-card{position:relative;background:#000;border:2px solid #1b1440;box-shadow:8px 8px 0 rgba(0,0,0,.45);line-height:0;transform-origin:center}
+.fullv-card img,.fullv-card video{max-width:min(84vw,1100px);max-height:80vh;width:auto;height:auto;object-fit:contain;display:block;image-rendering:auto}
+.fullv-x{position:absolute;top:-15px;right:-15px;width:32px;height:32px;border-radius:50%;border:2px solid #1b1440;background:#fff;color:#1b1440;font:700 15px/1 var(--f-sys);cursor:pointer;z-index:3;box-shadow:2px 2px 0 rgba(0,0,0,.35)}
+.fullv-nav{position:absolute;top:50%;transform:translateY(-50%);width:40px;height:56px;border:2px solid #1b1440;background:#fff;color:#1b1440;font:400 34px/1 var(--f-sys);cursor:pointer;z-index:2;box-shadow:3px 3px 0 rgba(0,0,0,.35)}
+.fullv-prev{left:10px}.fullv-next{right:10px}
+.fullv-nav:hover,.fullv-x:hover{background:#ffe600}
+.fullv-n{position:absolute;bottom:12px;left:0;right:0;text-align:center;color:#fff;font:12px var(--f-sys);pointer-events:none;text-shadow:0 1px 2px #000}
 body.fullon{overflow:hidden}
 .fpost .fp-media img,.fpost .fp-pola img,.float.mediawin > .body img{cursor:zoom-in}
-@media (max-width:720px){.fullv-stage{padding:52px 0}.fullv-nav{width:36px;height:52px;font-size:30px;background:rgba(255,255,255,.08)}}
+@media (max-width:720px){.fullv-stage{padding:48px 12px}.fullv-card img,.fullv-card video{max-width:calc(100vw - 28px);max-height:74vh}.fullv-x{top:-14px;right:-6px}.fullv-nav{width:32px;height:46px;font-size:26px;top:auto;bottom:10px;transform:none}.fullv-prev{left:12px}.fullv-next{right:12px}.fullv-n{bottom:24px}}
 .qtp-brand{display:flex;justify-content:flex-end;padding:2px 8px 4px;font-family:var(--f-sys);font-size:10px;color:#444;border-top:1px solid var(--plat-lo)}
 /* Lillenskap HD */
 .finder{display:grid;font-family:var(--f-sys);font-size:12px;border:1px solid var(--plat-lo)}
@@ -1279,25 +1281,36 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     const group = [...scope.querySelectorAll(FULL_SEL)].filter(n => n.getClientRects().length);
     let i = Math.max(0, group.indexOf(node)); if (!group.length) group.push(node);
     closeFull();
-    const box = el("div","fullv"); box.setAttribute("role","dialog"); box.setAttribute("aria-modal","true"); box.setAttribute("aria-label","Full screen");
-    const stage = el("div","fullv-stage");
-    const x = el("button","fullv-x","✕"); x.type = "button"; x.setAttribute("aria-label","Close full screen");
+    const box = el("div","fullv"); box.setAttribute("role","dialog"); box.setAttribute("aria-modal","true"); box.setAttribute("aria-label","Enlarged");
+    const stage = el("div","fullv-stage"), card = el("div","fullv-card"); stage.append(card);
+    const x = el("button","fullv-x","✕"); x.type = "button"; x.setAttribute("aria-label","Close");
     const prev = el("button","fullv-nav fullv-prev","‹"); prev.type = "button"; prev.setAttribute("aria-label","Previous");
     const next = el("button","fullv-nav fullv-next","›"); next.type = "button"; next.setAttribute("aria-label","Next");
     const count = el("div","fullv-n");
-    box.append(stage, x, prev, next, count);
-    const show = (k) => {
+    box.append(stage, prev, next, count);
+    // grow the card out of the spot that was clicked
+    const grow = (from) => {
+      const go = () => { const r = card.getBoundingClientRect(); card.style.opacity = "";
+        if (!from || !r.width || !card.animate) return;
+        const sc = Math.max(0.05, Math.min(1, from.width / r.width)), dx = from.left + from.width / 2 - (r.left + r.width / 2), dy = from.top + from.height / 2 - (r.top + r.height / 2);
+        card.animate([{transform:`translate(${dx}px,${dy}px) scale(${sc})`, opacity:0.7}, {transform:"none", opacity:1}], {duration:260, easing:"cubic-bezier(.2,.8,.2,1)"}); };
+      const m = card.querySelector("img, video"); let done = false; const once = () => { if (!done){ done = true; go(); } };
+      if (!m || (m.tagName === "IMG" && m.complete && m.naturalWidth) || (m.tagName === "VIDEO" && m.readyState >= 1)) once();
+      else { m.addEventListener(m.tagName === "IMG" ? "load" : "loadedmetadata", once, {once:true}); setTimeout(once, 450); }
+    };
+    const show = (k, from) => {
       i = (k + group.length) % group.length;
-      stage.querySelectorAll("video").forEach(v => v.pause()); stage.textContent = "";
+      card.querySelectorAll("video").forEach(v => v.pause()); card.textContent = ""; card.append(x);
       const src = group[i];
       if (src.tagName === "VIDEO"){
         src.pause();
         const v = el("video"); v.src = src.currentSrc || src.src; v.controls = true; v.playsInline = true; v.autoplay = true;
         const t = src.currentTime || 0; if (t) v.addEventListener("loadedmetadata", () => { v.currentTime = t; }, {once:true});
-        stage.append(v); v.play().catch(() => {});
+        card.prepend(v); v.play().catch(() => {});
       } else {
-        const im = el("img"); im.src = src.currentSrc || src.src; im.alt = src.alt || ""; im.draggable = false; stage.append(im);
+        const im = el("img"); im.src = src.currentSrc || src.src; im.alt = src.alt || ""; im.draggable = false; card.prepend(im);
       }
+      if (from){ card.style.opacity = "0"; grow(from); }
       const many = group.length > 1; prev.hidden = next.hidden = count.hidden = !many;
       count.textContent = `${i + 1} / ${group.length}`;
     };
@@ -1308,19 +1321,15 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     box._key = (e) => { if (e.key === "Escape") closeFull(); else if (e.key === "ArrowRight" && group.length > 1) show(i + 1); else if (e.key === "ArrowLeft" && group.length > 1) show(i - 1); };
     document.addEventListener("keydown", box._key);
     document.body.append(box); document.body.classList.add("fullon"); fullBox = box;
-    show(i); x.focus({preventScroll:true});
-    // real full screen where the browser allows it (not on iPhone): the black viewer already fills the window either way
-    try { if (box.requestFullscreen && floatMode()) box.requestFullscreen().catch(() => {}); } catch {}
+    show(i, node.getBoundingClientRect()); x.focus({preventScroll:true});
     return true;
   }
   function closeFull(){
     const box = fullBox; if (!box) return; fullBox = null;
     box.querySelectorAll("video").forEach(v => v.pause());
     document.removeEventListener("keydown", box._key);
-    if (document.fullscreenElement === box){ try { document.exitFullscreen().catch(() => {}); } catch {} }
     box.remove(); document.body.classList.remove("fullon");
   }
-  document.addEventListener("fullscreenchange", () => { if (fullBox && !document.fullscreenElement) closeFull(); });
   document.addEventListener("click", (e) => {
     const n = e.target;
     if (!n || n.tagName !== "IMG" || fullBox) return;
