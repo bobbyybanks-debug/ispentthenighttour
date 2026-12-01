@@ -1393,7 +1393,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     }
     return new Date(y, m, day, UNLOCK_HOUR);   // unknown city: 9 AM on the visitor's clock
   }
-  const isLocked = (p) => { const u = unlockAt(p); return !!u && Date.now() < u.getTime(); };
+  const isLocked = (p) => { if (p && p.unlocked === true) return false; const u = unlockAt(p); return !!u && Date.now() < u.getTime(); };
   function unlockWhen(p){ const d = showDay(p.date); if (!d) return ""; const n = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1); return `${String(n.getMonth()+1).padStart(2,"0")}.${String(n.getDate()).padStart(2,"0")}`; }
   function unlockText(p){ const w = unlockWhen(p); return w ? `Unlocks the morning after the show (${w}).` : "Unlocks the morning after the show."; }
   const visiblePosts = () => posts.filter(x => canEdit || !isLocked(x.data));
