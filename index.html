@@ -77,7 +77,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .tabs a[aria-current]{background:var(--ink);color:var(--hot2);box-shadow:inset 1px 1px 0 #444}
 .tabs a:focus-visible{outline:2px solid var(--hot2);outline-offset:2px}
 .icon[aria-current] span{background:var(--ink);color:var(--hot2)}
-.icon[aria-current] .ico.folder,.icon[aria-current] .ico.folder::before{background:#3a3aa8}
+.icon[aria-current] .ico.folder{background-image:url(/art/ico-folder-sel.svg)}
 /* per-city wallpaper: pixel-art skyline pinned to the bottom of the screen */
 body[data-city="chicago"],body[data-city="brooklyn"],body[data-city="los-angeles"]{image-rendering:pixelated;background-repeat:repeat-x,repeat,no-repeat;background-attachment:fixed,fixed,fixed;
   background-position:left bottom,0 0,0 0;background-size:960px 360px,140px 110px,100% 100%}
@@ -111,8 +111,8 @@ button.frame:hover{outline:2px solid var(--hot2);outline-offset:1px}
 .float.mediawin .mbody img,.float.mediawin .mbody video{max-width:100%}
 .float.mediawin .mcap{margin:0;padding:8px 10px 10px}
 .empty-trash{margin:0;font-family:var(--f-type);font-size:16px;text-transform:lowercase}
-.ico.trash.full::after{content:"";position:absolute;left:3px;top:-12px;width:20px;height:10px;background:#fff;border:1px solid var(--ink);transform:rotate(-12deg);box-shadow:8px 2px 0 -1px #ffee00}
-.icon[aria-current] .ico.trash{outline:2px solid var(--hot2)}
+.ico.trash.full{background-image:url(/art/ico-trash-full.svg)}
+.icon[aria-current] .ico.trash{filter:brightness(.55) contrast(1.3)}
 /* polaroids */
 .grid.pola{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:18px 14px;padding:6px 4px}
 /* polaroids are real scans: show the scan as-is (its own white border), no added frame, tilt or crop */
@@ -547,7 +547,8 @@ body.simple #ptnPill{display:none}
 .dicon{position:relative}
 .dicon:focus-visible span{background:var(--ink);color:var(--paper)}
 .dicon:focus-visible{outline:none}
-.dicon.isopen .ico{background-image:repeating-linear-gradient(45deg,rgba(0,0,0,.35) 0 2px,transparent 2px 4px)}
+.dicon.isopen .ico:not(.folder):not(.trash){background-image:repeating-linear-gradient(45deg,rgba(0,0,0,.35) 0 2px,transparent 2px 4px)}
+.dicon.isopen .ico.folder{background-image:url(/art/ico-folder-open.svg)}
 .dicon.isopen span{font-style:italic}
 .ico.doc{width:30px;height:38px;background:var(--paper);border:1px solid var(--ink);clip-path:polygon(0 0,72% 0,100% 22%,100% 100%,0 100%)}
 .ico.doc::after{content:"";position:absolute;left:5px;right:6px;top:14px;height:14px;background:repeating-linear-gradient(var(--ink) 0 1px,transparent 1px 4px)}
@@ -597,12 +598,13 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
 .icon:hover span,.icon:focus-visible span{background:var(--ink);color:var(--paper)}
 .icon:focus-visible{outline:none}
 .ico{width:40px;height:34px;position:relative}
-.ico.folder{background:linear-gradient(#b8b8ff,#8c8cdd);border:1px solid var(--ink);border-radius:2px 2px 3px 3px}
-.ico.folder::before{content:"";position:absolute;left:-1px;top:-6px;width:16px;height:6px;background:#b8b8ff;border:1px solid var(--ink);border-bottom:0;border-radius:2px 2px 0 0}
+/* Mac OS 8 style Finder icons (art/ico-*.svg) */
+.ico.folder{width:42px;height:36px;background:url(/art/ico-folder.svg) center/contain no-repeat}
+
 .ico.hd{background:linear-gradient(var(--plat-hi),#bbb);border:1px solid var(--ink);height:24px;margin-top:10px;border-radius:2px}
 .ico.hd::after{content:"";position:absolute;left:5px;bottom:4px;width:4px;height:3px;background:#2c2}
-.ico.trash{width:28px;height:34px;background:repeating-linear-gradient(90deg,#ccc 0 4px,#999 4px 5px);border:1px solid var(--ink);border-radius:0 0 3px 3px}
-.ico.trash::before{content:"";position:absolute;left:-4px;top:-5px;width:34px;height:4px;background:#ccc;border:1px solid var(--ink)}
+.ico.trash{width:30px;height:36px;background:url(/art/ico-trash.svg) center/contain no-repeat}
+
 
 /* windows */
 .win{background:var(--plat);border:1px solid var(--ink);box-shadow:2px 2px 0 rgba(0,0,0,.55);min-width:0}
