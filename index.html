@@ -37,7 +37,7 @@
   --f-west:"Rye","Rockwell Extra Bold","Georgia",serif;
   --f-type:"Special Elite","American Typewriter","Courier New",monospace;
   --f-marker:"Permanent Marker","Marker Felt","Comic Sans MS",cursive;
-  --f-black:"UnifrakturCook","Old English Text MT","Times New Roman",serif;
+  --f-black:"New Rocker","UnifrakturCook","Old English Text MT","Times New Roman",serif;
   --f-rock:"New Rocker","UnifrakturCook","Times New Roman",serif;   /* Lillenskap's name: readable k */
 }
 html,body{min-height:100%}
@@ -151,7 +151,7 @@ button.frame:hover{outline:2px solid var(--hot2);outline-offset:1px}
   body.cityview .slim{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:center;gap:2px 8px;background:#000;border:1px solid var(--ink);box-shadow:2px 2px 0 rgba(0,0,0,.55);padding:10px 12px;text-align:center}
   .slim .s1{font-family:var(--f-west);color:var(--paper);font-size:20px;text-shadow:2px 2px 0 var(--hot)}
   .slim .s2{font-family:var(--f-type);color:#00ffcc;font-size:14px}
-  .slim .s3{font-family:var(--f-black);font-weight:700;color:var(--hot2);font-size:22px}
+  .slim .s3{font-family:var(--f-black);font-weight:400;color:var(--hot2);font-size:22px}
   .slim .s4{flex-basis:100%;font-family:var(--f-west);color:#7CFC00;font-size:26px;line-height:1.1}
   body.cityview .desktop{padding-top:12px}
 }
@@ -639,7 +639,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
 .hero h1 .t-west{font-family:var(--f-west);letter-spacing:.02em;color:var(--paper);-webkit-text-stroke:2px var(--ink);paint-order:stroke fill;
   text-shadow:3px 3px 0 var(--hot),6px 6px 0 var(--hot2)}
 .hero h1 .t-with{font-family:var(--f-type);font-size:.55em;color:#00ffcc;text-transform:lowercase}
-.hero h1 .t-black{font-family:var(--f-black);font-weight:700;font-size:1.25em;color:var(--hot2);text-shadow:3px 3px 0 var(--hot),6px 6px 0 var(--sel)}
+.hero h1 .t-black{font-family:var(--f-black);font-weight:400;font-size:1.25em;color:var(--hot2);text-shadow:3px 3px 0 var(--hot),6px 6px 0 var(--sel)}
 .hero h1 .tb2{margin-top:6px;font-family:var(--f-loud);font-weight:700;font-size:.42em;color:#00ffcc;text-shadow:2px 2px 0 #ff00cc}
 .hero .iso{display:block;width:clamp(60px,9vw,84px);height:auto;max-width:100%;margin:10px auto 0;transform:rotate(-8deg) translateX(18px)}
 .hero h1 .nuwo{display:block;width:clamp(130px,22vw,210px);height:auto;max-width:100%;margin:.15em 0 .05em}
@@ -664,7 +664,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
 .count{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:center;gap:4px 14px;padding:12px 14px;text-align:center;
   background:#ffee00;border:3px solid var(--ink);box-shadow:4px 4px 0 var(--hot);color:var(--ink)}
 .count .k{font-family:var(--f-west);font-size:clamp(20px,4vw,30px)}
-.count .c{font-family:"New Rocker",var(--f-black);font-weight:400;font-size:clamp(30px,6vw,46px);line-height:1;color:var(--hot)}
+.count .c{font-family:var(--f-black);font-weight:400;font-size:clamp(30px,6vw,46px);line-height:1;color:var(--hot)}
 .count .d{font-family:var(--f-type);font-size:clamp(17px,3vw,22px);text-transform:lowercase}
 .count .d b{font-family:var(--f-mono);font-size:1.5em;font-weight:400;background:var(--ink);color:#7CFC00;padding:0 6px;margin:0 4px;font-variant-numeric:tabular-nums}
 .soon{display:inline-block;margin-left:6px;background:var(--ink);color:var(--hot2);font-family:var(--f-type);font-size:11px;padding:0 5px;text-transform:lowercase}
