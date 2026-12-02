@@ -1244,9 +1244,46 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
 
   const isHeic = (f) => /hei[cf]/i.test(f.type || "") || /\.(heic|heif)$/i.test(f.name || "");
   // QuickTime-style player for uploaded clips: big play button, scrubber, time, mute
-  function player(src){
+  // still frame from a local video file: about 1 second in, max 960px, JPEG. Gives up quietly (null) if the browser can't decode it.
+  function grabStill(file){
+    return new Promise((done) => {
+      let url = null, over = false;
+      const v = document.createElement("video"); v.muted = true; v.playsInline = true; v.preload = "auto";
+      const finish = (b) => { if (over) return; over = true; clearTimeout(tm); try { v.removeAttribute("src"); v.load(); } catch {} if (url) URL.revokeObjectURL(url); done(b); };
+      const tm = setTimeout(() => finish(null), 20000);
+      v.addEventListener("error", () => finish(null));
+      v.addEventListener("loadedmetadata", () => { const d = v.duration; v.currentTime = isFinite(d) && d > 0 ? Math.min(1, d * 0.1) : 0; });
+      v.addEventListener("seeked", () => {
+        try {
+          const w = v.videoWidth, h = v.videoHeight; if (!w || !h) return finish(null);
+          const sc = Math.min(1, 960 / Math.max(w, h)), c = document.createElement("canvas");
+          c.width = Math.round(w * sc); c.height = Math.round(h * sc);
+          c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+          c.toBlob((b) => finish(b && b.size > 2000 ? b : null), "image/jpeg", 0.8);
+        } catch { finish(null); }
+      }, {once:true});
+      url = URL.createObjectURL(file); v.src = url; v.load();
+    });
+  }
+  // after a video uploads: add its still to the media item (never blocks the post if it fails)
+  async function addStill(file, item){
+    try {
+      if (!assets || !/^video\//.test(item.type || file.type || "")) return item;
+      const b = await grabStill(file); if (!b) return item;
+      const r = await assets.upload(new File([b], (file.name || "clip").replace(/\.[^.]+$/, "") + "-still.jpg", {type:"image/jpeg"}));
+      item.poster = r.id;
+    } catch {}
+    return item;
+  }
+  // a video's thumbnail: the still saved at upload, or (older clips) ask the browser for the first frame
+  function posterOf(v, m){
+    if (m && m.poster) v.poster = blob(m.poster);
+    else if (v.src && !/#t=/.test(v.src)) v.src = v.src + "#t=0.1";
+    return v;
+  }
+  function player(src, m){
     const wrap = el("div","qtp");
-    const v = el("video"); v.src = src; v.playsInline = true; v.preload = "metadata";
+    const v = el("video"); v.src = src; v.playsInline = true; v.preload = "metadata"; posterOf(v, m);
     const big = el("button","qtp-big"); big.type = "button"; big.setAttribute("aria-label","Play");
     const bar = el("div","qtp-bar");
     const pp = el("button","qtp-btn"); pp.type = "button"; pp.setAttribute("aria-label","Play");
@@ -1306,7 +1343,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
       const src = group[i];
       if (src.tagName === "VIDEO"){
         src.pause();
-        const v = el("video"); v.src = src.currentSrc || src.src; v.controls = true; v.playsInline = true; v.autoplay = true;
+        const v = el("video"); v.src = src.currentSrc || src.src; v.controls = true; v.playsInline = true; v.autoplay = true; if (src.poster) v.poster = src.poster;
         const t = src.currentTime || 0; if (t) v.addEventListener("loadedmetadata", () => { v.currentTime = t; }, {once:true});
         card.prepend(v); v.play().catch(() => {});
       } else {
@@ -1364,7 +1401,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     const t = el("div","tile");
     const f = el(opts.onOpen ? "button" : "div","frame");
     const isVid = String(m.type||"").startsWith("video/");
-    if (isVid){ const v = el("video"); v.src = vblob(m.id); v.muted = true; v.playsInline = true; v.preload = "metadata"; if (!opts.onOpen) v.controls = true; f.append(v); if (opts.onOpen) f.append(el("span","vplay")); }
+    if (isVid){ const v = el("video"); v.src = vblob(m.id); posterOf(v, m); v.muted = true; v.playsInline = true; v.preload = "metadata"; if (!opts.onOpen) v.controls = true; f.append(v); if (opts.onOpen) f.append(el("span","vplay")); }
     else { const im = el("img"); im.src = blob(m.id); im.alt = name; im.loading = "lazy"; f.append(im); }
     if (opts.onOpen){ f.type = "button"; f.setAttribute("aria-label","Open " + name); f.addEventListener("click", () => opts.onOpen(m, name)); }
     const cap = typeof m.caption === "string" ? m.caption.trim() : "";
@@ -1459,7 +1496,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
       });
       body.append(g2);
     } else if (recap){
-      const r = el("div","recap"); const v = el("video"); v.src = vblob(recap.id); v.controls = true; v.playsInline = true; v.preload = "metadata"; r.append(v); body.append(r);
+      const r = el("div","recap"); const v = el("video"); v.src = vblob(recap.id); posterOf(v, recap); v.controls = true; v.playsInline = true; v.preload = "metadata"; r.append(v); body.append(r);
     } else {
       body.append(el("div","recap empty","▶ RECAP.MOV · coming soon"));
     }
@@ -1573,7 +1610,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
       return {key:k, label:r.name, width: r.vid ? 460 : 560, build(){
         const w = mkWin(r.name, r.where, r.vid ? "movie" : "picture");
         w.body.classList.add("mbody");
-        if (r.vid){ w.body.classList.add("qbody"); w.body.append(player(vblob(r.m.id))); }
+        if (r.vid){ w.body.classList.add("qbody"); w.body.append(player(vblob(r.m.id), r.m)); }
         else {
           const im = el("img"); im.src = blob(r.m.id); im.alt = (r.m.caption || r.name); w.body.append(im);
           const infoR = w.w.querySelector(".info span:last-child");
@@ -1831,7 +1868,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     const a = el("article","fpost k-" + e.kind);
     const media = mediaList(e.media), cap = String(e.caption || "").trim();
     const pic = (m) => {
-      if (String(m.type || "").startsWith("video/")){ const v = el("video"); v.src = vblob(m.id); v.controls = true; v.playsInline = true; v.preload = "metadata"; return v; }
+      if (String(m.type || "").startsWith("video/")){ const v = el("video"); v.src = vblob(m.id); posterOf(v, m); v.controls = true; v.playsInline = true; v.preload = "metadata"; return v; }
       const im = el("img"); im.src = blob(m.id); im.alt = cap; im.loading = e.kind === "phone" ? "eager" : "lazy"; im.draggable = false; return im;
     };
     const out = (u, cls) => { const l = el("a", cls); l.href = u; l.target = "_blank"; l.rel = "noopener noreferrer"; return l; };
@@ -1841,8 +1878,8 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
         const m = media[0]; if (!m) break;
         const isVid = String(m.type || "").startsWith("video/");
         if (e.kind === "polaroid"){ const g = el("div","fp-pola"); const f = el("div","fp-pf"); f.append(pic(m)); g.append(f); a.append(g); }
-        else if (e.kind === "video"){ const b = el("div","fp-vid"); b.append(player(vblob(m.id))); a.append(b); }
-        else { const g = el("div","fp-media n1" + (e.kind === "phone" ? " one-tall" : "")); g.append(isVid ? player(vblob(m.id)) : pic(m)); if (e.kind === "gif") g.append(el("span","fp-badge","GIF")); a.append(g); }
+        else if (e.kind === "video"){ const b = el("div","fp-vid"); b.append(player(vblob(m.id), m)); a.append(b); }
+        else { const g = el("div","fp-media n1" + (e.kind === "phone" ? " one-tall" : "")); g.append(isVid ? player(vblob(m.id), m) : pic(m)); if (e.kind === "gif") g.append(el("span","fp-badge","GIF")); a.append(g); }
         break;
       }
       case "audio": case "voice": {
@@ -2125,7 +2162,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
           const f0 = fixType(fl[i]), file = /^(image|video)\//.test(f0.type) ? await prepare(f0) : f0;
           if (file.size > (assets && assets.maxBytes || 5368709120)) throw {code:"too_large"};
           const r = await assets.upload(file, {onProgress: (x) => { st.textContent = `${lab} ${Math.round(x * 100)}%`; }});
-          media.push({id:r.id, type:r.contentType || file.type, name:file.name});
+          media.push(await addStill(file, {id:r.id, type:r.contentType || file.type, name:file.name}));
         }
         // each file is its own post
         const sets = !media.length ? [null] : media.map(m => [m]);
@@ -2215,7 +2252,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     });
     if (recap) items.push({key:"vf", icon:"movie", label:"RECAP.MOV", width:460, build(){
       const vw = mkWin("RECAP.MOV", cityLc, "uploaded"); vw.body.classList.add("vbody");
-      vw.body.append(player(vblob(recap.id))); return vw.w;
+      vw.body.append(player(vblob(recap.id), recap)); return vw.w;
     }});
     if (!videos.length && !recap) items.push({key:"v0", icon:"movie", label:"RECAP.MOV", width:420, build(){
       const vw = mkWin("RECAP.MOV", el("span","soon","coming soon"), cityLc); vw.body.append(el("div","recap empty","▶ RECAP.MOV · coming soon")); return vw.w;
@@ -2533,7 +2570,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
         if (files.length) w.body.append(iconGrid(files)); else w.body.append(el("p","empty-trash","Recap coming soon."));
         return w.w;
       }});
-      if (recap && !locked) add({key: base + "/vf", width:460, build(){ const vw = mkWin("RECAP.MOV", pathEl(where("Recaps")), "uploaded"); vw.body.classList.add("vbody"); vw.body.append(player(vblob(recap.id))); vw.w.classList.add("mediawin"); return vw.w; }});
+      if (recap && !locked) add({key: base + "/vf", width:460, build(){ const vw = mkWin("RECAP.MOV", pathEl(where("Recaps")), "uploaded"); vw.body.classList.add("vbody"); vw.body.append(player(vblob(recap.id), recap)); vw.w.classList.add("mediawin"); return vw.w; }});
       if (!locked) videos.forEach((u, i) => {
         const name = `RECAP_${String(i+1).padStart(2,"0")}.MOV`;
         add({key: base + "/v" + i, width:720, build(){
@@ -2987,7 +3024,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
   function thumb(pid, field, m, i, n){
     const t = el("div","adm-th"); t.dataset.id = m.id; t.draggable = true;
     const f = el("div","adm-tf");
-    if (isVidM(m)){ const v = el("video"); v.src = vblob(m.id); v.muted = true; v.preload = "metadata"; v.playsInline = true; f.append(v, el("span","vplay")); }
+    if (isVidM(m)){ const v = el("video"); v.src = vblob(m.id); posterOf(v, m); v.muted = true; v.preload = "metadata"; v.playsInline = true; f.append(v, el("span","vplay")); }
     else { const im = el("img"); im.src = blob(m.id); im.alt = m.name || ""; im.loading = "lazy"; im.draggable = false; f.append(im); }
     if (i === 0 && field !== "trash" && field !== "inbox") f.append(el("span","adm-cover","COVER"));
     const bd = m.pending ? "pending" : m.hidden ? "hidden" : (m.revealAt && m.revealAt > nowMs()) ? "scheduled" : "";
@@ -3148,7 +3185,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
       const r = el("div","adm-delrow");
       const f = el("div","adm-tf sm");
       if (m.link) f.append(el("span","adm-linkic","▶"));
-      else if (isVidM(m)){ const v = el("video"); v.src = vblob(m.id); v.muted = true; v.preload = "metadata"; f.append(v); }
+      else if (isVidM(m)){ const v = el("video"); v.src = vblob(m.id); posterOf(v, m); v.muted = true; v.preload = "metadata"; f.append(v); }
       else { const im = el("img"); im.src = blob(m.id); im.alt = ""; im.loading = "lazy"; f.append(im); }
       const left = Math.max(0, 30 - Math.floor((Date.now() - (m.deletedAt || 0)) / 864e5));
       const tx = el("div","adm-deltx"); tx.append(el("span",null, m.link ? "recap link" : (m.name || "file")), el("small",null, `${city} · ${(FOLDERS.find(x => x[0] === m.from) || [m.from, m.from === "videos" ? "Recaps" : m.from])[1]} · ${left} day${left === 1 ? "" : "s"} left`));
@@ -3389,7 +3426,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
             const lab = picks.length > 1 ? `Uploading ${n + 1} of ${picks.length}…` : "Uploading…"; st.textContent = lab;
             const f0 = fixType(it.file), file = /^(image|video)\//.test(f0.type) ? await prepare(f0) : f0;
             if (file.size > (assets && assets.maxBytes || 5368709120)) throw {code:"too_large"};
-            const r = await assets.upload(file, {onProgress: (x) => { st.textContent = `${lab} ${Math.round(x * 100)}% (keep this page open)`; }}); it.media = {id:r.id, type:r.contentType || file.type, name:file.name};
+            const r = await assets.upload(file, {onProgress: (x) => { st.textContent = `${lab} ${Math.round(x * 100)}% (keep this page open)`; }}); it.media = await addStill(file, {id:r.id, type:r.contentType || file.type, name:file.name});
           }
           const now = Date.now(), N = picks.length, pend = !!(settings.approval && !isOwnerV);
           // the feed shows newest first, so number 1 gets the latest time and lands on top
@@ -3623,7 +3660,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
           repaintQueue();
           const r = await assets.upload(f, {onProgress: (x) => { q.msg = `uploading… ${Math.round(x * 100)}%`; repaintQueue(); }});
           const rec = postById(q.pid); if (!rec) throw {code:"gone"};
-          const item = {id:r.id, type:r.contentType || f.type, name:f.name};
+          const item = await addStill(f, {id:r.id, type:r.contentType || f.type, name:f.name});
           if (settings.approval && !isOwnerV) item.pending = true;
           const arr = mediaList(rec.data[q.field]).concat([item]);
           rec.data = {...rec.data, [q.field]: arr};   // keep a local copy so back-to-back uploads don't overwrite each other
@@ -3919,8 +3956,9 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     async function up(file, onDone){
       if (!assets) throw {code:"not_granted"};
       const r = await assets.upload(file);
+      const item = await addStill(file, {id:r.id, type:r.contentType || file.type, name:file.name});
       onDone && onDone();
-      return {id:r.id, type:r.contentType || file.type, name:file.name};
+      return item;
     }
     const why = (e) => ({quota_exceeded:"Storage is full. Delete an old post or use smaller files.", invalid_request:"That file type isn't supported. Try JPG, PNG, HEIC exported as JPG, or MP4.", too_large:"That file is over 5 GB. Export a smaller version.", not_granted:"Uploading isn't allowed in this view.", heic:"That picture is HEIC, which most browsers can't show. Export it as JPG first."}[e && e.code] || "Upload failed. Try again.");
 
