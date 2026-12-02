@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 34 41">
+<defs><filter id="s" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.1"/></filter>
+<linearGradient id="p" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#dcdcdc"/></linearGradient>
+<linearGradient id="e" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f4f4"/><stop offset="1" stop-color="#9c9c9c"/></linearGradient>
+</defs>
+<path d="M8 6h17l6 6v26H8z" fill="#000" opacity=".38" filter="url(#s)"/>
+<path d="M4.5 2.5h17l7 7v27h-24z" fill="url(#p)" stroke="#333" stroke-linejoin="round"/>
+<path d="M21.5 2.5v7h7" fill="url(#e)" stroke="#333" stroke-linejoin="round"/>
+<path d="M5.6 3.6h14.8M5.6 3.6v31.8" stroke="#fff"/>
+<circle cx="16.5" cy="21" r="7.2" fill="#3a46c8" stroke="#141a5e"/>
+<circle cx="16.5" cy="21" r="5.6" fill="none" stroke="#8f98ff" stroke-opacity=".6"/>
+<text x="16.6" y="25.4" text-anchor="middle" font-family="Georgia,serif" font-style="italic" font-weight="700" font-size="12" fill="#fff">i</text>
+</svg>

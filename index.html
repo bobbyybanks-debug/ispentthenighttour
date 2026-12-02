@@ -547,7 +547,7 @@ body.simple #ptnPill{display:none}
 .dicon{position:relative}
 .dicon:focus-visible span{background:var(--ink);color:var(--paper)}
 .dicon:focus-visible{outline:none}
-.dicon.isopen .ico:not(.folder):not(.trash){background-image:repeating-linear-gradient(45deg,rgba(0,0,0,.35) 0 2px,transparent 2px 4px)}
+.dicon.isopen .ico:not(.folder):not(.trash){filter:grayscale(1) brightness(.72);opacity:.75}
 .dicon.isopen .ico.folder{background-image:url(/art/ico-folder-open.svg)}
 .dicon.isopen span{font-style:italic}
 .ico.doc{width:30px;height:38px;background:var(--paper);border:1px solid var(--ink);clip-path:polygon(0 0,72% 0,100% 22%,100% 100%,0 100%)}
@@ -601,9 +601,12 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
 /* Mac OS 8 style Finder icons (art/ico-*.svg) */
 .ico.folder{width:42px;height:36px;background:url(/art/ico-folder.svg) center/contain no-repeat}
 
-.ico.hd{background:linear-gradient(var(--plat-hi),#bbb);border:1px solid var(--ink);height:24px;margin-top:10px;border-radius:2px}
-.ico.hd::after{content:"";position:absolute;left:5px;bottom:4px;width:4px;height:3px;background:#2c2}
+.ico.hd{width:46px;height:34px;background:url(/art/ico-hd.svg) center/contain no-repeat}
 .ico.trash{width:30px;height:36px;background:url(/art/ico-trash.svg) center/contain no-repeat}
+.ico.doc{width:30px;height:36px;background:url(/art/ico-doc.svg) center/contain no-repeat;border:0;clip-path:none}
+.ico.info{width:30px;height:36px;background:url(/art/ico-info.svg) center/contain no-repeat;border:0;border-radius:0}
+.ico.movie{width:40px;height:37px;background:url(/art/ico-movie.svg) center/contain no-repeat;border:0}
+.ico.doc::after,.ico.info::after,.ico.movie::after{content:none}
 
 
 /* windows */
