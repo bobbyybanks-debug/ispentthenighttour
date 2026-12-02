@@ -133,30 +133,50 @@
   const CHUNK = 6 * 1024 * 1024;             // Supabase resumable uploads need exactly 6 MB pieces
   const b64 = (v) => btoa(unescape(encodeURIComponent(v)));
   // resumable (TUS) upload: sends the file in 6 MB pieces, retries a piece if the connection drops
-  async function bigUpload(path, file, type, onProgress) {
+  // resumable (TUS) upload: sends the file in 6 MB pieces. Built for long phone uploads:
+  //  - a fresh login token for every piece (a 3 GB upload can outlast the 1-hour token)
+  //  - rides out a few minutes of lost signal, retrying the piece where it stopped
+  //  - tapping Post again after a failure picks up where it left off instead of starting over
+  const pending = new Map();   // file -> {path, loc}
+  const fileKey = (f) => [f.name, f.size, f.lastModified, f.type].join("|");
+  async function tusHeaders() {
     const { data } = await sb.auth.getSession();
     const token = data && data.session && data.session.access_token;
     if (!token) throw { code: "not_granted" };
-    const H = { authorization: "Bearer " + token, apikey: SB_KEY, "tus-resumable": "1.0.0" };
-    const made = await fetch(SB_URL + "/storage/v1/upload/resumable", { method: "POST", headers: Object.assign({}, H, {
-      "upload-length": String(file.size), "x-upsert": "false",
-      "upload-metadata": ["bucketName " + b64(BUCKET), "objectName " + b64(path), "contentType " + b64(type), "cacheControl " + b64("31536000")].join(",") }) });
-    if (!made.ok) { const t = (await made.text().catch(() => "")).toLowerCase(); throw { code: made.status === 413 || /size|large|exceed/.test(t) ? "too_large" : /quota/.test(t) ? "quota_exceeded" : "upload_failed", message: t }; }
-    let loc = made.headers.get("location"); if (!loc) throw { code: "upload_failed" };
-    if (!/^https?:/.test(loc)) loc = new URL(loc, SB_URL).href;
-    let off = 0, tries = 0;
+    return { authorization: "Bearer " + token, apikey: SB_KEY, "tus-resumable": "1.0.0" };
+  }
+  async function bigUpload(path, file, type, onProgress) {
+    const key = fileKey(file);
+    let job = pending.get(key), off = 0;
+    if (job) {   // resume an earlier try of this same file
+      try { const h = await fetch(job.loc, { method: "HEAD", headers: await tusHeaders() }); const o = Number(h.headers.get("upload-offset")); if (h.ok && o >= 0) off = o; else job = null; } catch { job = null; }
+    }
+    if (!job) {
+      const made = await fetch(SB_URL + "/storage/v1/upload/resumable", { method: "POST", headers: Object.assign(await tusHeaders(), {
+        "upload-length": String(file.size), "x-upsert": "false",
+        "upload-metadata": ["bucketName " + b64(BUCKET), "objectName " + b64(path), "contentType " + b64(type), "cacheControl " + b64("31536000")].join(",") }) });
+      if (!made.ok) { const t = (await made.text().catch(() => "")).toLowerCase(); throw { code: made.status === 413 || /size|large|exceed/.test(t) ? "too_large" : /quota/.test(t) ? "quota_exceeded" : "upload_failed", message: t }; }
+      let loc = made.headers.get("location"); if (!loc) throw { code: "upload_failed" };
+      if (!/^https?:/.test(loc)) loc = new URL(loc, SB_URL).href;
+      job = { path, loc }; pending.set(key, job); off = 0;
+    }
+    if (onProgress) onProgress(off / file.size);
+    let tries = 0;
     while (off < file.size) {
       try {
-        const r = await fetch(loc, { method: "PATCH", headers: Object.assign({}, H, { "upload-offset": String(off), "content-type": "application/offset+octet-stream" }), body: file.slice(off, Math.min(off + CHUNK, file.size)) });
+        const r = await fetch(job.loc, { method: "PATCH", headers: Object.assign(await tusHeaders(), { "upload-offset": String(off), "content-type": "application/offset+octet-stream" }), body: file.slice(off, Math.min(off + CHUNK, file.size)) });
         if (!r.ok) throw { status: r.status };
         off = Number(r.headers.get("upload-offset")) || Math.min(off + CHUNK, file.size); tries = 0;
         if (onProgress) onProgress(off / file.size);
       } catch (e) {
-        if (++tries > 5) throw { code: "upload_failed", message: "connection lost" };
-        await new Promise(res => setTimeout(res, 1500 * tries));
-        try { const h = await fetch(loc, { method: "HEAD", headers: H }); const o = Number(h.headers.get("upload-offset")); if (h.ok && o >= 0) off = o; } catch {}
+        if (e && e.code === "not_granted") throw e;
+        if (++tries > 30) throw { code: "upload_failed", message: "connection lost" };   // about 4 minutes without signal
+        await new Promise(res => setTimeout(res, Math.min(10000, 1500 * tries)));
+        try { const h = await fetch(job.loc, { method: "HEAD", headers: await tusHeaders() }); const o = Number(h.headers.get("upload-offset")); if (h.ok && o >= 0) off = o; } catch {}
       }
     }
+    pending.delete(key);
+    return job.path;
   }
   const assets = {
     maxBytes: MAX_UPLOAD,
@@ -165,7 +185,7 @@
       if (file.size > MAX_UPLOAD) throw { code: "too_large" };
       const id = hex(), type = file.type || "application/octet-stream";
       const onProgress = opts && opts.onProgress;
-      if (file.size > CHUNK) { await bigUpload(DIR + "/" + id, file, type, onProgress); return { id, contentType: type, url: pubUrl(id), sizeBytes: file.size }; }
+      if (file.size > CHUNK) { const done = await bigUpload(DIR + "/" + id, file, type, onProgress); const rid = done.slice(DIR.length + 1); return { id: rid, contentType: type, url: pubUrl(rid), sizeBytes: file.size }; }
       const { error } = await sb.storage.from(BUCKET).upload(DIR + "/" + id, file, { contentType: type, cacheControl: "31536000", upsert: false });
       if (onProgress) onProgress(1);
       if (error) {
