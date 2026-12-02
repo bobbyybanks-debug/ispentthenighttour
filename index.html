@@ -3395,7 +3395,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
           // the feed shows newest first, so number 1 gets the latest time and lands on top
           const made = picks.map((it, n) => { const e = {id:"f" + now.toString(36) + n.toString(36) + Math.random().toString(36).slice(2,8), kind:k, postedAt:now + (N - 1 - n), by:me || null, media:[it.media]}; const c = (it.cap || "").trim(); if (c) e.caption = c; if (pend) e.pending = true; return e; });
           st.textContent = "Saving…"; await padSave(pid, made, k); padDone(pid, N, pend);
-        } catch(err){ st.textContent = err && err.code === "gone" ? "That city was deleted." : qWhy(err); go.disabled = back.disabled = false; }
+        } catch(err){ const up = S.ord.every(i => S.items[i].media); st.textContent = err && err.code === "gone" ? "That city was deleted." : up ? "Uploaded, but the post didn't save. Tap Post again." : qWhy(err) + (/connection|failed/i.test(qWhy(err)) ? " Tap Post to pick up where it stopped." : ""); go.disabled = back.disabled = false; }
       });
       foot.append(back, st, go);
     });
