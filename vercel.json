@@ -2,14 +2,25 @@
   "cleanUrls": true,
   "redirects": [
     {
-      "source": "/:path*",
+      "source": "/",
       "has": [
         {
           "type": "host",
           "value": "ispentthenight.vercel.app"
         }
       ],
-      "destination": "https://lillenskap.blog/:path*",
+      "destination": "https://lillenskap.blog/",
+      "permanent": true
+    },
+    {
+      "source": "/:path+",
+      "has": [
+        {
+          "type": "host",
+          "value": "ispentthenight.vercel.app"
+        }
+      ],
+      "destination": "https://lillenskap.blog/:path+",
       "permanent": true
     }
   ],
