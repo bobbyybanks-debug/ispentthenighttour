@@ -405,6 +405,12 @@ body[data-city="admin"]{--desk:#4a6a6a;--desk-dot:#436060;background-color:#4f70
 body[data-city="post"] .hero, body[data-city="post"] .marq, body[data-city="post"] #countdown, body[data-city="post"] nav.icons{display:none}
 body[data-city="post"]{--desk:#2a2a5a;--desk-dot:#24244e;background-color:#2a2a5a;background-image:radial-gradient(#24244e 1px,transparent 1px);background-size:4px 4px}
 .ptn{max-width:620px;width:100%;margin:0 auto}
+.ptn-pick{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;margin:2px 0 10px}
+.ptn-pick-l{font:700 12px var(--f-sys);text-transform:uppercase;letter-spacing:.08em;width:100%;text-align:center}
+.ptn-chip{display:grid;justify-items:center;gap:1px;min-width:88px;padding:6px 10px;border:2px solid #000;background:#fff;color:#000;font:inherit;cursor:pointer;box-shadow:2px 2px 0 #000}
+.ptn-chip-d{font:12px var(--f-sys)}.ptn-chip-c{font:700 15px var(--f-sys)}
+.ptn-chip.on{background:#ffee00;box-shadow:inset 0 0 0 2px #000,2px 2px 0 #000}
+.ptn-chip:focus-visible{outline:3px solid #3333cc;outline-offset:2px}
 .ptn-head{display:grid;justify-items:center;text-align:center;gap:2px;padding:6px 0 14px}
 .ptn-when{font:900 14px "Arial Black",Arial,sans-serif;letter-spacing:.1em;background:#ff3355;color:#fff;padding:2px 10px;border:2px solid #000}
 .ptn-city{font-family:var(--f-west);font-size:clamp(40px,11vw,64px);line-height:1}
@@ -3308,13 +3314,22 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
   }
 
   // ---- Post Tonight (#post): phone-first shortcut straight to tonight's city
-  function tonightPost(){
+  function autoPost(){
     const t = +today0(), day = 864e5;
     const withDay = posts.map(x => ({...x, d: showDay(x.data.date)})).filter(x => x.d);
     return withDay.find(x => +x.d === t)                     // show is today
-        || withDay.find(x => +x.d === t - day)               // after midnight: still last night's city
+        || withDay.filter(x => +x.d < t && +x.d >= t - 3 * day).sort((a,b) => b.d - a.d)[0]   // a show in the last 3 days: still posting from it
         || withDay.filter(x => +x.d > t).sort((a,b) => a.d - b.d)[0]   // next show
         || withDay.sort((a,b) => b.d - a.d)[0] || null;      // else the latest one
+  }
+  // the city you picked to upload into (remembered on this device for 12 hours), else the automatic one
+  const UPKEY = "isptn-upcity";
+  function pickedPid(){ try { const v = JSON.parse(localStorage.getItem(UPKEY) || "null"); if (v && Date.now() - v.at < 12 * 36e5 && postById(v.id)) return v.id; } catch {} return null; }
+  function pickCity(id){ try { localStorage.setItem(UPKEY, JSON.stringify({id, at: Date.now()})); } catch {} }
+  function tonightPost(){
+    const id = pickedPid(), r = id && postById(id);
+    if (r) return {...r, d: showDay(r.data.date)};
+    return autoPost();
   }
   function postTonightView(){
     const root = el("div","adm ptn");
@@ -3322,8 +3337,17 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     const rec = tonightPost();
     if (!rec){ const {w, body} = staticWin("Post Tonight", null, null); body.append(el("p",null,"No cities yet. Add one in Control Panels.")); root.append(w); return root; }
     const p = rec.data, pid = rec.id, d = rec.d, t = today0();
-    const when = +d === +t ? "TONIGHT" : (+d < +t ? "LAST NIGHT" : `NEXT · ${shortDate(p.date)}`);
+    const when = +d === +t ? "TONIGHT" : (+d < +t ? (+t - +d <= 864e5 ? "LAST NIGHT" : shortDate(p.date)) : `NEXT · ${shortDate(p.date)}`);
     const {w, body} = staticWin("Post Tonight", when, nItems(mediaList(p.photos).length + mediaList(p.phone).length + mediaList(p.polaroids).length));
+    const pickRow = el("div","ptn-pick"); pickRow.setAttribute("role","group"); pickRow.setAttribute("aria-label","Upload to which city");
+    pickRow.append(el("span","ptn-pick-l","Upload to"));
+    posts.slice().sort((a,b) => (showDay(a.data.date) || 0) - (showDay(b.data.date) || 0)).forEach(r => {
+      const b = el("button","ptn-chip" + (r.id === pid ? " on" : "")); b.type = "button"; b.setAttribute("aria-pressed", r.id === pid ? "true" : "false");
+      b.append(el("span","ptn-chip-d", shortDate(r.data.date)), el("span","ptn-chip-c", (r.data.city || "untitled").toLowerCase()));
+      b.addEventListener("click", () => { if (r.id === pid) return; pickCity(r.id); pad.pid = null; paintPosts(lastState); });
+      pickRow.append(b);
+    });
+    body.append(pickRow);
     const head = el("div","ptn-head");
     head.append(el("div","ptn-when",when), el("div","ptn-city",(p.city||"").toLowerCase()), el("div","ptn-venue",[shortDate(p.date), p.venue].filter(Boolean).join(" · ").toLowerCase()));
     body.append(head);
@@ -3332,12 +3356,12 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
       const id = "ptn-" + field;
       const inp = el("input"); inp.type = "file"; inp.id = id; inp.multiple = true; inp.accept = field === "polaroids" ? "image/*" : "image/*,video/*,.mp4,.mov,.m4v,.webm"; inp.className = "sr";
       const lab = el("label","ptn-btn ptn-" + field); lab.htmlFor = id;
-      lab.append(el("span","ptn-l",label), el("span","ptn-s",sub), el("span","ptn-n", nItems(mediaList(p[field]).length)));
+      lab.append(el("span","ptn-l",label), el("span","ptn-s",`${sub} → ${(p.city || "").toLowerCase()}`), el("span","ptn-n", nItems(mediaList(p[field]).length)));
       inp.addEventListener("change", () => { enqueue([...inp.files], pid, field); inp.value = ""; });
       grid.append(inp, lab);
     });
     { const id = "ptn-inbox"; const inp = el("input"); inp.type = "file"; inp.id = id; inp.multiple = true; inp.accept = "image/*,video/*,.mp4,.mov,.m4v,.webm"; inp.className = "sr";
-      const lab = el("label","ptn-btn ptn-inbox"); lab.htmlFor = id; lab.append(el("span","ptn-l","Dump it all"), el("span","ptn-s","into the Inbox, sort later"), el("span","ptn-n", nItems(mediaList(p.inbox).length)));
+      const lab = el("label","ptn-btn ptn-inbox"); lab.htmlFor = id; lab.append(el("span","ptn-l","Dump it all"), el("span","ptn-s",`into ${(p.city || "").toLowerCase()}'s Inbox, sort later`), el("span","ptn-n", nItems(mediaList(p.inbox).length)));
       inp.addEventListener("change", () => { enqueue([...inp.files], pid, "inbox"); inp.value = ""; });
       grid.prepend(inp, lab); }
     if (settings.approval && !isOwnerV) body.append(el("p","hint ptn-note","Uploads wait for approval before fans see them."));
@@ -3370,7 +3394,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
   const padPid = () => { const r = pad.pid && postById(pad.pid); return r ? r.id : padAuto(); };
   const padKind = (k) => ((FEED_KINDS.find(x => x[0] === k) || [k, k])[1]).replace(/\s*\(.*\)/, "").replace(" / set", "");
   const padFileKinds = () => FEED_KINDS.filter(x => (FEED_F[x[0]] || {}).files);
-  const padSetCity = (pid) => { pad.pid = pid === padAuto() ? null : pid; };
+  const padSetCity = (pid) => { if (pid && postById(pid)) pickCity(pid); pad.pid = null; };
   function padCitySelect(selId){
     const s = el("select");
     posts.slice().sort((a,b) => (showDay(a.data.date) || 0) - (showDay(b.data.date) || 0)).forEach(r => { const o = el("option",null,(r.data.city || "untitled").toLowerCase() + (r.data.date ? " · " + shortDate(r.data.date) : "")); o.value = r.id; s.append(o); });
@@ -3567,7 +3591,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     const rec = postById(padPid());
     if (!rec){ const {w, body} = staticWin("Post", null, null); body.append(el("p",null,"No cities yet. Add one in Control Panels.")); root.append(w); return root; }
     const p = rec.data, pid = rec.id, d = showDay(p.date), t = today0();
-    const when = !d ? "" : +d === +t ? "TONIGHT" : (+d < +t ? "LAST NIGHT" : "NEXT · " + shortDate(p.date));
+    const when = !d ? "" : +d === +t ? "TONIGHT" : (+d < +t ? (+t - +d <= 864e5 ? "LAST NIGHT" : shortDate(p.date)) : "NEXT · " + shortDate(p.date));
     const {w, body} = staticWin("Post", (p.city || "").toLowerCase(), when);
     const city = padCitySelect(pid); city.setAttribute("aria-label","City"); city.className = "pad-city";
     city.addEventListener("change", () => { padSetCity(city.value); pad.tab = "posts"; paintPosts(lastState); });
