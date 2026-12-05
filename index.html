@@ -1904,8 +1904,9 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     const old = [];
     ytList(p.videos).forEach((u,i) => old.push({id:"lv" + i, kind:"youtube", url:u, legacy:"videos"}));
     if (p.recap && typeof p.recap.id === "string") old.push({id:"lr", kind:"video", media:[p.recap]});
-    [["photos","photo"],["phone","phone"],["polaroids","polaroid"]].forEach(([f,k]) => mediaList(p[f]).forEach(m => old.push({id:"l" + f + m.id, kind:k, media:[m], caption:m.caption, pending:m.pending, hidden:m.hidden, legacy:f, mid:m.id})));
-    return old.concat(own);
+    [["photos","photo"],["phone","phone"],["polaroids","polaroid"]].forEach(([f,k]) => mediaList(p[f]).forEach(m => old.push({id:"l" + f + m.id, kind:k, media:[m], caption:m.caption, pending:m.pending, hidden:m.hidden, legacy:f, mid:m.id, postedAt:m.at || 0})));
+    // everything in upload order (the page shows newest first), whether it came from New Post or the Photos / iPhone / Polaroids buttons
+    return old.concat(own).map((e, i) => [e, i]).sort((a, b) => ((a[0].postedAt || 0) - (b[0].postedAt || 0)) || (a[1] - b[1])).map(x => x[0]);
   }
   async function removePart(pid, parentId, mid){
     const rec = postById(pid); if (!rec) return;
@@ -3731,7 +3732,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
           repaintQueue();
           const r = await assets.upload(f, {onProgress: (x) => { q.msg = `uploading… ${Math.round(x * 100)}%`; repaintQueue(); }});
           const rec = postById(q.pid); if (!rec) throw {code:"gone"};
-          const item = await addStill(f, {id:r.id, type:r.contentType || f.type, name:f.name});
+          const item = await addStill(f, {id:r.id, type:r.contentType || f.type, name:f.name, at:Date.now()});
           if (settings.approval && !isOwnerV) item.pending = true;
           const arr = mediaList(rec.data[q.field]).concat([item]);
           rec.data = {...rec.data, [q.field]: arr};   // keep a local copy so back-to-back uploads don't overwrite each other
@@ -4027,7 +4028,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     async function up(file, onDone){
       if (!assets) throw {code:"not_granted"};
       const r = await assets.upload(file);
-      const item = await addStill(file, {id:r.id, type:r.contentType || file.type, name:file.name});
+      const item = await addStill(file, {id:r.id, type:r.contentType || file.type, name:file.name, at:Date.now()});
       onDone && onDone();
       return item;
     }
