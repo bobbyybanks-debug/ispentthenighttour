@@ -2911,7 +2911,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     const root = el("div","adm");
     if (!canEdit){
       const {w, body} = staticWin("Control Panels", null, null);
-      const a = el("div","alert"); a.append(el("span","lockb big")); const m = el("p",null,"This area is for the crew."); m.style.margin = "6px 0 0"; a.append(m); body.append(a);
+      const a = el("div","alert"); a.append(el("span","lockb big")); const m = el("p",null,"This area is for the crew."); m.style.margin = "6px 0 0"; a.append(m, crewSignIn()); body.append(a);
       root.append(w); return root;
     }
     if (!adminCity || !postById(adminCity)) adminCity = posts[0] ? posts[0].id : null;
@@ -3320,6 +3320,12 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     show(); return w;
   }
 
+  // crew-only pages: a Sign in button that brings you back to this page after the email link
+  function crewSignIn(){
+    const b = el("a","btn def","Sign in"); b.href = "#login"; b.style.cssText = "display:inline-block;margin-top:10px;text-decoration:none";
+    b.addEventListener("click", () => { try { localStorage.setItem("isptn-after-login", JSON.stringify({h: location.hash || "#all", at: Date.now()})); } catch {} });
+    return b;
+  }
   // ---- Post Tonight (#post): phone-first shortcut straight to tonight's city
   function autoPost(){
     const t = +today0(), day = 864e5;
@@ -3340,7 +3346,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
   }
   function postTonightView(){
     const root = el("div","adm ptn");
-    if (!canEdit){ const {w, body} = staticWin("Post Tonight", null, null); const a = el("div","alert"); a.append(el("span","lockb big")); const m = el("p",null,"This area is for the crew."); m.style.margin = "6px 0 0"; a.append(m); body.append(a); root.append(w); return root; }
+    if (!canEdit){ const {w, body} = staticWin("Post Tonight", null, null); const a = el("div","alert"); a.append(el("span","lockb big")); const m = el("p",null,"This area is for the crew."); m.style.margin = "6px 0 0"; a.append(m, crewSignIn()); body.append(a); root.append(w); return root; }
     const rec = tonightPost();
     if (!rec){ const {w, body} = staticWin("Post Tonight", null, null); body.append(el("p",null,"No cities yet. Add one in Control Panels.")); root.append(w); return root; }
     const p = rec.data, pid = rec.id, d = rec.d, t = today0();

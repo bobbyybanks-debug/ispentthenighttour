@@ -20,6 +20,9 @@
         const r = await sb.rpc("my_role");
         if (!r.error && r.data) role = r.data;
         if (role.crew) sb.from("profiles").upsert({ id: session.user.id, name: role.name || (session.user.email || "").split("@")[0] }).then(() => {}, () => {});
+        // came from a crew page's Sign in button (within the last hour): go back there
+        try { const back = JSON.parse(localStorage.getItem("isptn-after-login") || "null"); localStorage.removeItem("isptn-after-login");
+          if (role.crew && back && Date.now() - back.at < 36e5 && /^#[a-z0-9-]+$/.test(back.h) && (!location.hash || location.hash === "#all" || location.hash === "#login")) location.hash = back.h; } catch {}
       }
     } catch (e) { console.warn("login check failed", e); }
   })();
