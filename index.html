@@ -1210,7 +1210,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
   /* show night: on a show date (viewer's local day), the home page takes on that city's skyline and the countdown gets loud */
   function applyShowNight(){
     const cur = currentCity(), t = today0();
-    const tonight = cityList().find(c => c.day && +c.day === +t);
+    const tonight = tourList().find(c => c.day && +c.day === +t);
     document.body.classList.toggle("shownight", !!tonight && !cur && !finderCity);
     if (!cur){
       const was = document.body.dataset.city;
@@ -2007,7 +2007,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
   function feedWin(p, id, feed){
     const cityLc = (p.city || "untitled").toLowerCase();
     const n = feed.length;
-    const fw = mkWin(`${shortDate(p.date)} ${cityLc}`.trim(), [fmtDate(p.date), p.venue].filter(Boolean).join(" · "), `${n} post${n === 1 ? "" : "s"}`);
+    const fw = mkWin(p.event ? cityLc : `${shortDate(p.date)} ${cityLc}`.trim(), [fmtDate(p.date), p.venue].filter(Boolean).join(" · "), `${n} post${n === 1 ? "" : "s"}`);
     fw.body.classList.add("feedbody"); fw.w.classList.add("feedwin");   // no backdrop: the post windows float on the wallpaper
     if (p.line){
       const line = el("div","line"); line.append(miniAvatar());
@@ -2480,7 +2480,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
   const SPECIAL = {"hd":"hd", "lillenskap-hd":"hd", "camera-roll":"roll", "roll":"roll", "trash":"trash", "tour":"tour", "all":"tour", "do-not-open":"stash"};
   const hashSlug = () => { let h = ""; try { h = decodeURIComponent(location.hash.slice(1)); } catch {} return slug(h); };
   const finderKeyFor = (h) => (!h || PAGES.has(h)) ? null : (SPECIAL[h] || ("c:" + h));
-  const cityLabel = (c) => `${shortDate(c.date)} ${String(c.city || "").toLowerCase()}`.trim();
+  const cityLabel = (c) => c.event ? String(c.city || "").toLowerCase() : `${shortDate(c.date)} ${String(c.city || "").toLowerCase()}`.trim();
   let finder = null, finderWanted = null, finderCity = null;
   function openFinder(key){
     if (!key) return;
@@ -2501,7 +2501,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     if (h) { try { history.replaceState(null, "", "#" + h); } catch {} }
   }
   function tourWin(){
-    const list = cityList();
+    const list = tourList();
     const w = el("section","win tourwin");
     const tb = el("div","tb"); tb.append(el("i","box")); const t = el("div","ttl"); const s = el("span"); s.textContent = "Tour"; t.append(s); tb.append(t, el("i","box"));
     const info = el("div","info"); info.append(el("span","fpath","Lillenskap HD ▸ Tour"), el("span",null, `${list.length} show${list.length === 1 ? "" : "s"}`));
@@ -2554,18 +2554,18 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     // ---- Lillenskap HD
     const stashUnlocked = canEdit || stashOpen;
     add({key:"hd", width:540, build(){ return folderWin("Lillenskap HD", "desktop", [
-      {key:"tour", icon:"folder", label:"Tour", badge: cities.length},
+      {key:"tour", icon:"folder", label:"Tour", badge: cities.filter(c => !c.event).length},
       {key:"roll", icon:"cam", label:"Camera Roll"},
       {key:"stash", icon:"folder", label:"DO NOT OPEN", locked: !stashUnlocked},
       {key:"sys", icon:"folder", label:"System Folder"},
       {key:"readme", icon:"doc", label:"ReadMe.txt"},
       ...(canEdit ? [{key:"pt", icon:"cam", label:"Post Tonight"}, {key:"cp", icon:"cp", label:"Control Panels"}] : [])
     ]); }});
-    add({key:"tour", width:540, build(){ return folderWin("Tour", "Lillenskap HD", cities.map(c => ({key:"c:" + c.slug, icon:"folder", label: cityLabel(c), locked: !!(c.rec && isLocked(c.rec.data))}))); }});
+    add({key:"tour", width:540, build(){ return folderWin("Tour", "Lillenskap HD", cities.filter(c => !c.event).map(c => ({key:"c:" + c.slug, icon:"folder", label: cityLabel(c), locked: !!(c.rec && isLocked(c.rec.data))}))); }});
 
     // ---- one folder per show, named by date
     cities.forEach(c => {
-      const base = "c:" + c.slug, label = cityLabel(c), path = "Lillenskap HD ▸ Tour";
+      const base = "c:" + c.slug, label = cityLabel(c), path = c.event ? "desktop" : "Lillenskap HD ▸ Tour";
       if (!c.rec){ add({key: base, width:420, build(){ const w = mkWin(label, pathEl(path), "empty"); w.body.append(el("p","empty-trash","Nothing posted for this show yet.")); return w.w; }}); return; }
       const p = c.rec.data, id = c.rec.id, cityLc = String(p.city || "").toLowerCase();
       const here = `${path} ▸ ${label}`;
@@ -2852,7 +2852,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     paintHomeWide();
     let list = JUNK[view]; if (!list) return;
     if (view === "home") list = list.concat(stickers.map((st, i) => ({k:"st-" + st.id, kind:"custom", src:blob(st.id), sid:st.id, x:[.06,.74,.36,.88,.2,.6][i % 6], y:180 + (i * 233) % 1100, r:[-9,7,-4,11,-13,5][i % 6]})));
-    const stops = cityList();
+    const stops = tourList();
     const phone = !floatMode();
     list.forEach((j, i) => {
       if (phone && j.desk) return;
@@ -3760,17 +3760,18 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     });
     posts.forEach(({data}) => {
       const k = slug(data.city); if (!k) return; const prev = map.get(k) || {};
-      map.set(k, {slug:k, city:String(data.city || prev.city), date:prev.date || data.date, day:prev.day || showDay(data.date)});
+      map.set(k, {slug:k, city:String(data.city || prev.city), date:prev.date || data.date, day:prev.day || showDay(data.date), event: !!data.event});
     });
     return [...map.values()].sort((a,b) => (a.day ? +a.day : Infinity) - (b.day ? +b.day : Infinity));
   }
+  const tourList = () => cityList().filter(c => !c.event);
   function cityLink(c, cls, cur){
     const a = el("a", cls); a.href = "#" + c.slug;
     if (cur === c.slug) a.setAttribute("aria-current","page");
     return a;
   }
   function paintNav(){
-    const cur = currentCity(), list = cityList();
+    const cur = currentCity(), list = tourList(), withEvents = list.concat(cityList().filter(c => c.event));   // desktop: the tour, then events
     // tab bar
     const tabs = $("cityTabs"); tabs.textContent = "";
     if (list.length){
@@ -3779,7 +3780,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     }
     // desktop folders
     const ic = $("cityIcons"); ic.textContent = "";
-    list.forEach(c => { const a = cityLink(c, "icon", cur); const fi = el("i","ico folder"); const r = posts.find(x => slug(x.data.city) === c.slug); if (r && !canEdit && isLocked(r.data)) fi.append(el("span","lockb")); a.append(fi, el("span",null,cityLabel(c))); ic.append(a); });
+    withEvents.forEach(c => { const a = cityLink(c, "icon", cur); const fi = el("i","ico folder"); const r = posts.find(x => slug(x.data.city) === c.slug); if (r && !canEdit && isLocked(r.data)) fi.append(el("span","lockb")); a.append(fi, el("span",null,cityLabel(c))); ic.append(a); });
     // menu bar Tour menu
     const m = $("tourMenu"); m.textContent = "";
     const allM = el("a",null); allM.href = "#all"; allM.setAttribute("role","menuitem"); allM.append(el("span",null,"All Cities")); if (!cur) allM.setAttribute("aria-current","page"); m.append(allM, el("hr"));
