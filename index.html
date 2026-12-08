@@ -2123,7 +2123,12 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
         colB[c] = y + hOf(w) + 24; k++;
       });
       const off = k ? Math.max(...colB) + 20 : 0;
-      wins.forEach(w => { const v = saved[w.dataset.eid]; if (v) put(w, fit(w, Object.assign({}, v, {y: v.y + off})), f); });
+      // close up empty bands left where posts were deleted or moved to another city (anything taller than MAX_GAP shrinks to MAX_GAP)
+      const MAX_GAP = 80;
+      const placed = wins.filter(w => saved[w.dataset.eid]).map(w => { const v = fit(w, Object.assign({}, saved[w.dataset.eid])); put(w, v, f, false); return {w, v, h: hOf(w)}; }).sort((a, b) => a.v.y - b.v.y);
+      let reach = 0, cut = 0;
+      placed.forEach(o => { const gap = o.v.y - reach; if (gap > MAX_GAP) cut += gap - MAX_GAP; reach = Math.max(reach, o.v.y + o.h); o.y = o.v.y - cut; });
+      placed.forEach(o => put(o.w, fit(o.w, Object.assign({}, o.v, {y: o.y + off})), f));
       let maxB = 0;
       wins.forEach(w => { const v = pos[w.dataset.eid]; if (v) maxB = Math.max(maxB, v.y + hOf(w)); });
       board.style.height = Math.round(maxB * f + 40) + "px";
