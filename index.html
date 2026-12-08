@@ -169,6 +169,12 @@ button.frame:hover{outline:2px solid var(--hot2);outline-offset:1px}
     display:flex;flex-direction:column;margin:0;border:0;box-shadow:none;
     padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);background:var(--plat)}
   .carea .float:not(.active){display:none}
+  /* phones: the menu bar sits flush at the very top and stays pinned there; full-screen windows open just under it */
+  body{margin:0}
+  .menubar{z-index:96}
+  body::before{z-index:97}
+  .mdrop{z-index:97}
+  .carea .float{top:calc(env(safe-area-inset-top,0px) + 23px)!important;padding-top:0}
   .carea .float.shaded > :not(.tb){display:block}
   .carea .float > .body{flex:1;overflow:auto;-webkit-overflow-scrolling:touch}
   .carea .float .tb{height:48px;cursor:default}
