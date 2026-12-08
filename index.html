@@ -1042,12 +1042,12 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
   // photos in feeds and grids load a resized copy (Supabase image transforms), not the camera original:
   // dozens of full-size photos on one page used up iPhone Safari's memory and it reloaded the page mid-scroll.
   // GIFs keep the original (resizing drops the animation); if a resized copy fails, fall back to the original.
-  const rblob = (id, w) => "https://zppwfpgsqwwljvgvtnri.supabase.co/storage/v1/render/image/public/media/_blob/" + encodeURIComponent(id) + "?width=" + w + "&quality=75";
-  function sized(im, m, w){
+  const rblob = (id, w, h) => "https://zppwfpgsqwwljvgvtnri.supabase.co/storage/v1/render/image/public/media/_blob/" + encodeURIComponent(id) + "?width=" + w + "&height=" + (h || w) + "&resize=contain&quality=75";
+  function sized(im, m, w, h){
     const full = blob(m.id); im.dataset.full = full;
     if (/gif/i.test(m.type || "") || /\.gif$/i.test(m.name || "")){ im.src = full; return im; }
     im.addEventListener("error", () => { if (im.src !== location.origin + full) im.src = full; }, {once:true});
-    im.src = rblob(m.id, w); return im;
+    im.src = rblob(m.id, w, h); return im;
   }
   const AVATAR_SVG = '<svg viewBox="0 0 24 24" fill="#8a8a8a" aria-hidden="true"><circle cx="12" cy="8" r="5"/><path d="M2 23c0-6 4.5-9 10-9s10 3 10 9z"/></svg>';
 
@@ -1309,7 +1309,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
   // a video's thumbnail: the still saved at upload, or (older clips) ask the browser for the first frame
   function posterOf(v, m){
     // with a saved still, show a resized copy and don't fetch the video until it's played (keeps iPhone memory down)
-    if (m && m.poster){ v.poster = rblob(m.poster, 1000); queueMicrotask(() => { v.preload = "none"; }); }
+    if (m && m.poster){ v.poster = rblob(m.poster, 800, 1000); queueMicrotask(() => { v.preload = "none"; }); }
     else if (v.src && !/#t=/.test(v.src)) v.src = v.src + "#t=0.1";
     return v;
   }
@@ -1943,7 +1943,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     const media = mediaList(e.media), cap = String(e.caption || "").trim();
     const pic = (m) => {
       if (String(m.type || "").startsWith("video/")){ const v = el("video"); v.src = vblob(m.id); posterOf(v, m); v.controls = true; v.playsInline = true; v.preload = "metadata"; return v; }
-      const im = el("img"); sized(im, m, 1000); im.alt = cap; im.loading = e.kind === "phone" ? "eager" : "lazy"; im.draggable = false; return im;
+      const im = el("img"); sized(im, m, 800, 1000); im.alt = cap; im.loading = e.kind === "phone" ? "eager" : "lazy"; im.draggable = false; return im;
     };
     const out = (u, cls) => { const l = el("a", cls); l.href = u; l.target = "_blank"; l.rel = "noopener noreferrer"; return l; };
     switch (e.kind){
