@@ -230,7 +230,7 @@
   .istn-login .tb i{width:11px;height:11px;border:1px solid #000;background:linear-gradient(135deg,#fff,#888);cursor:pointer}
   .istn-login .tb b{flex:1;text-align:center}.istn-login .tb b span{background:#ddd;padding:0 8px;font:700 13px "Pixelify Sans",monospace}
   .istn-login .bd{margin:8px;background:#fff;border:1px solid #888;padding:14px}
-  .istn-login label{display:block;font:12px "Pixelify Sans",monospace;margin-bottom:4px}
+  .istn-login label{display:block;margin-top:0;font:12px "Pixelify Sans",monospace;margin-bottom:4px}
   .istn-login input{width:100%;box-sizing:border-box;font:16px Geneva,Verdana,sans-serif;padding:6px;border:1px solid #000}
   .istn-login .row{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
   .istn-login button{font:13px "Pixelify Sans",monospace;padding:4px 14px;border:1px solid #000;border-radius:4px;background:linear-gradient(#fff,#ccc);cursor:pointer}
@@ -247,20 +247,44 @@
     o.querySelector(".tb i").onclick = close;
     o.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
     if (signedIn) {
-      bd.innerHTML = `<p style="margin:0">Signed in as <b></b>.${role.crew ? "" : "<br>This email isn't on the crew list yet."}</p><div class="row"><button type="button" class="out">Log Out</button><button type="button" class="def ok">OK</button></div>`;
+      bd.innerHTML = `<p style="margin:0">Signed in as <b></b>.${role.crew ? "" : "<br>This email isn't on the crew list yet."}</p><form class="pw" style="margin-top:12px"><label for="istnPw">Set a password (so you can sign in without an email next time)</label><input id="istnPw" type="password" autocomplete="new-password" minlength="8" placeholder="at least 8 characters"><div class="row"><button type="submit">Save Password</button></div><div class="msg" role="status"></div></form><div class="row"><button type="button" class="out">Log Out</button><button type="button" class="def ok">OK</button></div>`;
       bd.querySelector("b").textContent = session.user.email || "";
       bd.querySelector(".ok").onclick = close;
       bd.querySelector(".out").onclick = async () => { await sb.auth.signOut(); location.replace(location.pathname + "#all"); location.reload(); };
+      const pf = bd.querySelector("form.pw"), pmsg = pf.querySelector(".msg");
+      pf.onsubmit = async (e) => {
+        e.preventDefault();
+        const pw = pf.querySelector("input").value;
+        if (pw.length < 8) { pmsg.textContent = "Use at least 8 characters."; return; }
+        const b = pf.querySelector("button"); b.disabled = true; pmsg.textContent = "Saving…";
+        const { error } = await sb.auth.updateUser({ password: pw });
+        b.disabled = false;
+        if (error) pmsg.textContent = "Couldn't save: " + error.message;
+        else { pmsg.textContent = "Saved. Next time, sign in with your email and this password."; pf.querySelector("input").value = ""; }
+      };
     } else {
-      bd.innerHTML = `<form><label for="istnEm">Crew email</label><input id="istnEm" type="email" autocomplete="email" required><div class="row"><button type="button" class="cn">Cancel</button><button type="submit" class="def">Send Link</button></div><div class="msg" role="status"></div></form>`;
+      bd.innerHTML = `<form><label for="istnEm">Crew email</label><input id="istnEm" type="email" autocomplete="email" required><label for="istnPw" style="margin-top:10px">Password (if you've set one)</label><input id="istnPw" type="password" autocomplete="current-password"><div class="row"><button type="button" class="cn">Cancel</button><button type="button" class="lk">Email Link</button><button type="submit" class="def">Sign In</button></div><div class="msg" role="status"></div></form>`;
       const f = bd.querySelector("form"), msg = bd.querySelector(".msg");
+      const em = () => f.querySelector("#istnEm").value.trim();
+      const lk = bd.querySelector(".lk"), go = f.querySelector("button[type=submit]");
       bd.querySelector(".cn").onclick = close;
+      // email link: one tap only (a second tap within a minute is refused by the server)
+      lk.onclick = async () => {
+        if (!f.querySelector("#istnEm").reportValidity()) return;
+        lk.disabled = true; msg.textContent = "Sending…";
+        const { error } = await sb.auth.signInWithOtp({ email: em(), options: { emailRedirectTo: location.origin + "/", shouldCreateUser: true } });
+        msg.textContent = error ? ("Couldn't send: " + error.message) : "Check your email and open the link in this same browser.";
+        setTimeout(() => { lk.disabled = false; }, error ? 5000 : 60000);
+      };
       f.onsubmit = async (e) => {
         e.preventDefault();
-        const em = f.querySelector("input").value.trim();
-        msg.textContent = "Sending…";
-        const { error } = await sb.auth.signInWithOtp({ email: em, options: { emailRedirectTo: location.origin + "/", shouldCreateUser: true } });
-        msg.textContent = error ? ("Couldn't send: " + error.message) : "Check your email and tap the link on this device.";
+        const pw = f.querySelector("#istnPw").value;
+        if (!pw) { lk.click(); return; }   // no password: fall back to the email link
+        go.disabled = true; msg.textContent = "Signing in…";
+        const { error } = await sb.auth.signInWithPassword({ email: em(), password: pw });
+        if (error) { go.disabled = false; msg.textContent = /invalid/i.test(error.message) ? "Wrong email or password. No password yet? Tap Email Link." : "Couldn't sign in: " + error.message; return; }
+        let back = "#all"; try { const b = JSON.parse(localStorage.getItem("isptn-after-login") || "null"); if (b && Date.now() - b.at < 36e5 && /^#[a-z0-9-]+$/.test(b.h)) back = b.h; } catch {}
+        location.replace(location.pathname + back); location.reload();
       };
     }
     document.body.append(o);
