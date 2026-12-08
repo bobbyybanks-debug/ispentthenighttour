@@ -1039,6 +1039,16 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
   const blob = (id) => "/_blob/" + encodeURIComponent(id);
   // videos stream straight from storage (big files, byte-range seeking) instead of through the site's /_blob proxy
   const vblob = (id) => "https://zppwfpgsqwwljvgvtnri.supabase.co/storage/v1/object/public/media/_blob/" + encodeURIComponent(id);
+  // photos in feeds and grids load a resized copy (Supabase image transforms), not the camera original:
+  // dozens of full-size photos on one page used up iPhone Safari's memory and it reloaded the page mid-scroll.
+  // GIFs keep the original (resizing drops the animation); if a resized copy fails, fall back to the original.
+  const rblob = (id, w) => "https://zppwfpgsqwwljvgvtnri.supabase.co/storage/v1/render/image/public/media/_blob/" + encodeURIComponent(id) + "?width=" + w + "&quality=75";
+  function sized(im, m, w){
+    const full = blob(m.id); im.dataset.full = full;
+    if (/gif/i.test(m.type || "") || /\.gif$/i.test(m.name || "")){ im.src = full; return im; }
+    im.addEventListener("error", () => { if (im.src !== location.origin + full) im.src = full; }, {once:true});
+    im.src = rblob(m.id, w); return im;
+  }
   const AVATAR_SVG = '<svg viewBox="0 0 24 24" fill="#8a8a8a" aria-hidden="true"><circle cx="12" cy="8" r="5"/><path d="M2 23c0-6 4.5-9 10-9s10 3 10 9z"/></svg>';
 
   let site = {};       // site/about + avatar
@@ -1298,7 +1308,8 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
   }
   // a video's thumbnail: the still saved at upload, or (older clips) ask the browser for the first frame
   function posterOf(v, m){
-    if (m && m.poster) v.poster = blob(m.poster);
+    // with a saved still, show a resized copy and don't fetch the video until it's played (keeps iPhone memory down)
+    if (m && m.poster){ v.poster = rblob(m.poster, 1000); queueMicrotask(() => { v.preload = "none"; }); }
     else if (v.src && !/#t=/.test(v.src)) v.src = v.src + "#t=0.1";
     return v;
   }
@@ -1368,7 +1379,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
         const t = src.currentTime || 0; if (t) v.addEventListener("loadedmetadata", () => { v.currentTime = t; }, {once:true});
         card.prepend(v); v.play().catch(() => {});
       } else {
-        const im = el("img"); im.src = src.currentSrc || src.src; im.alt = src.alt || ""; im.draggable = false; card.prepend(im);
+        const im = el("img"); im.src = src.dataset.full || src.currentSrc || src.src; im.alt = src.alt || ""; im.draggable = false; card.prepend(im);
       }
       if (from){ card.style.opacity = "0"; grow(from); }
       const many = group.length > 1; prev.hidden = next.hidden = count.hidden = !many;
@@ -1464,7 +1475,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     const f = el(opts.onOpen ? "button" : "div","frame");
     const isVid = String(m.type||"").startsWith("video/");
     if (isVid){ const v = el("video"); v.src = vblob(m.id); posterOf(v, m); v.muted = true; v.playsInline = true; v.preload = "metadata"; if (!opts.onOpen) v.controls = true; f.append(v); if (opts.onOpen) f.append(el("span","vplay")); }
-    else { const im = el("img"); im.src = blob(m.id); im.alt = name; im.loading = "lazy"; f.append(im); }
+    else { const im = el("img"); sized(im, m, 480); im.alt = name; im.loading = "lazy"; f.append(im); }
     if (opts.onOpen){ f.type = "button"; f.setAttribute("aria-label","Open " + name); f.addEventListener("click", () => opts.onOpen(m, name)); }
     const cap = typeof m.caption === "string" ? m.caption.trim() : "";
     t.append(f, el("div", "fn" + (cap ? " cap" : ""), cap && prefix !== "POLA" ? cap : name));
@@ -1932,7 +1943,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     const media = mediaList(e.media), cap = String(e.caption || "").trim();
     const pic = (m) => {
       if (String(m.type || "").startsWith("video/")){ const v = el("video"); v.src = vblob(m.id); posterOf(v, m); v.controls = true; v.playsInline = true; v.preload = "metadata"; return v; }
-      const im = el("img"); im.src = blob(m.id); im.alt = cap; im.loading = e.kind === "phone" ? "eager" : "lazy"; im.draggable = false; return im;
+      const im = el("img"); sized(im, m, 1000); im.alt = cap; im.loading = e.kind === "phone" ? "eager" : "lazy"; im.draggable = false; return im;
     };
     const out = (u, cls) => { const l = el("a", cls); l.href = u; l.target = "_blank"; l.rel = "noopener noreferrer"; return l; };
     switch (e.kind){
@@ -3096,7 +3107,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     const t = el("div","adm-th"); t.dataset.id = m.id; t.draggable = true;
     const f = el("div","adm-tf");
     if (isVidM(m)){ const v = el("video"); v.src = vblob(m.id); posterOf(v, m); v.muted = true; v.preload = "metadata"; v.playsInline = true; f.append(v, el("span","vplay")); }
-    else { const im = el("img"); im.src = blob(m.id); im.alt = m.name || ""; im.loading = "lazy"; im.draggable = false; f.append(im); }
+    else { const im = el("img"); sized(im, m, 320); im.alt = m.name || ""; im.loading = "lazy"; im.draggable = false; f.append(im); }
     if (i === 0 && field !== "trash" && field !== "inbox") f.append(el("span","adm-cover","COVER"));
     const bd = m.pending ? "pending" : m.hidden ? "hidden" : (m.revealAt && m.revealAt > nowMs()) ? "scheduled" : "";
     if (bd) f.append(el("span","adm-badge b-" + bd, bd === "scheduled" ? "⏱ " + fmtDT(m.revealAt) : bd));
@@ -3257,7 +3268,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
       const f = el("div","adm-tf sm");
       if (m.link) f.append(el("span","adm-linkic","▶"));
       else if (isVidM(m)){ const v = el("video"); v.src = vblob(m.id); posterOf(v, m); v.muted = true; v.preload = "metadata"; f.append(v); }
-      else { const im = el("img"); im.src = blob(m.id); im.alt = ""; im.loading = "lazy"; f.append(im); }
+      else { const im = el("img"); sized(im, m, 320); im.alt = ""; im.loading = "lazy"; f.append(im); }
       const left = Math.max(0, 30 - Math.floor((Date.now() - (m.deletedAt || 0)) / 864e5));
       const tx = el("div","adm-deltx"); tx.append(el("span",null, m.link ? "recap link" : (m.name || "file")), el("small",null, `${city} · ${(FOLDERS.find(x => x[0] === m.from) || [m.from, m.from === "videos" ? "Recaps" : m.from])[1]} · ${left} day${left === 1 ? "" : "s"} left`));
       const rs = el("button","btn","Restore"); rs.type = "button"; rs.addEventListener("click", () => restoreDeleted(pid, m));
@@ -3571,7 +3582,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
   function padRow(e, pid){
     const r = el("div","pad-item"), m = mediaList(e.media)[0], th = el("div","pad-th");
     const t = String((m && m.type) || "");
-    if (m && /^image\//.test(t)){ const im = el("img"); im.src = blob(m.id); im.alt = ""; im.loading = "lazy"; im.draggable = false; th.append(im); }
+    if (m && /^image\//.test(t)){ const im = el("img"); sized(im, m, 320); im.alt = ""; im.loading = "lazy"; im.draggable = false; th.append(im); }
     else th.append(el("span","pad-gl", /^video\//.test(t) ? "▶" : (e.kind || "").slice(0,3).toUpperCase()));
     const when = e.postedAt ? (() => { const d = new Date(e.postedAt), same = +new Date(d.getFullYear(), d.getMonth(), d.getDate()) === +today0(); return same ? d.toLocaleTimeString([], {hour:"numeric", minute:"2-digit"}) : `${String(d.getMonth()+1).padStart(2,"0")}.${String(d.getDate()).padStart(2,"0")}`; })() : "";
     let host = ""; try { host = e.url ? hostOf(e.url) : ""; } catch {}
