@@ -133,7 +133,8 @@ button.frame:hover{outline:2px solid var(--hot2);outline-offset:1px}
 .boot.out{opacity:0}
 .bootbox{width:min(340px,100%);background:var(--plat);border:1px solid var(--ink);box-shadow:3px 3px 0 rgba(0,0,0,.6),inset 1px 1px 0 #fff;padding:22px 20px 18px;display:grid;justify-items:center;gap:10px;box-sizing:border-box}
 .bootbox img{width:120px;height:auto;image-rendering:pixelated}
-.boottitle{font-family:var(--f-west);font-size:26px;line-height:1;text-align:center}
+.boottitle{font-family:var(--f-west);font-size:min(26px,7.4vw);line-height:1.15;text-align:center}
+.boottitle > span{display:block;white-space:nowrap}
 .bootsub{font-family:var(--f-sys);font-size:13px}
 .bootbar{width:100%;height:12px;border:1px solid var(--ink);background:var(--paper)}
 .bootbar i{display:block;height:100%;width:0;background:repeating-linear-gradient(90deg,#3333cc 0 8px,#5555ee 8px 10px);animation:bootfill 2.8s steps(14) forwards}
@@ -1108,7 +1109,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     const box = el("div","bootbox");
     const img = el("img"); img.src = "/_blob/e78b6092f3fedb908fda026cbb7bb274"; img.alt = ""; img.width = 120; img.height = 122;
     const bar = el("div","bootbar"); bar.append(el("i"));
-    box.append(img, el("div","boottitle","I SPENT THE NIGHT"), el("div","bootsub","Starting Up…"), bar);
+    box.append(img, (() => { const t = el("div","boottitle"); t.append(el("span",null,"I SPENT THE NIGHT"), el("span","bt2","WITH BRENT FAIYAZ")); return t; })(), el("div","bootsub","Starting Up…"), bar);
     const ext = el("div","bootext"); ext.setAttribute("aria-hidden","true");
     const skip = el("button","btn skip","Skip"); skip.type = "button";
     ov.append(box, ext, skip); document.body.append(ov);
@@ -2045,6 +2046,9 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
      land scattered at the top, newest first. Phones get their own scatter sized for a small screen. */
   const BOARD_REF = 1180;
   const clampS = (v) => Math.max(0.25, Math.min(2.5, +v || 1));
+  // uploaded clips (QuickTime player windows) get a floor on their size on the desktop board
+  const VID_MIN = 0.56;
+  const isVidWin = (w) => !!w.querySelector(".qtp");
   const baseW = (w) => w.classList.contains("tall") ? 380 : w.classList.contains("pola") ? 340 : w.classList.contains("sticky") ? 460 : 680;
   // iPhone posts can be vertical or horizontal: once the picture / clip knows its size, sideways shots get a wide window
   function phoneShape(w){
@@ -2055,6 +2059,13 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
       w.classList.toggle("tall", !wide); w.classList.toggle("wide", wide);
     };
     if ((m.tagName === "IMG" && m.complete && m.naturalWidth) || (m.tagName === "VIDEO" && m.readyState >= 1)) apply();
+    else if (m.tagName === "VIDEO" && m.poster){
+      // clips with a saved still don't load the video until played (preload none), so read the shape off the still instead
+      const st = new Image();
+      st.onload = () => { const iw = st.naturalWidth, ih = st.naturalHeight; if (iw && ih){ const wide = iw > ih * 1.05; w.classList.toggle("tall", !wide); w.classList.toggle("wide", wide); } };
+      st.src = m.poster;
+      m.addEventListener("loadedmetadata", apply, {once:true});
+    }
     else m.addEventListener(m.tagName === "IMG" ? "load" : "loadedmetadata", apply, {once:true});
   }
   function freeBoard(board, p, pid){
@@ -2142,13 +2153,41 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
       const off = k ? Math.max(...colB) + 20 : 0;
       // close up empty bands left where posts were deleted or moved to another city (anything taller than MAX_GAP shrinks to MAX_GAP)
       const MAX_GAP = 80;
-      const placed = wins.filter(w => saved[w.dataset.eid]).map(w => { const v = fit(w, Object.assign({}, saved[w.dataset.eid])); put(w, v, f, false); return {w, v, h: hOf(w)}; }).sort((a, b) => a.v.y - b.v.y);
+      const placed = wins.filter(w => saved[w.dataset.eid]).map(w => {
+        const v0 = Object.assign({}, saved[w.dataset.eid]);
+        if (isVidWin(w)) v0.s = Math.max(clampS(v0.s), VID_MIN + Math.max(0, clampS(v0.s) - 0.36) * 0.8);   // clips never show smaller than VID_MIN (they used to land thumbnail-sized)
+        const v = fit(w, v0); put(w, v, f, false); return {w, v, h: hOf(w)};
+      }).sort((a, b) => a.v.y - b.v.y);
+      unstack(placed);
       let reach = 0, cut = 0;
       placed.forEach(o => { const gap = o.v.y - reach; if (gap > MAX_GAP) cut += gap - MAX_GAP; reach = Math.max(reach, o.v.y + o.h); o.y = o.v.y - cut; });
       placed.forEach(o => put(o.w, fit(o.w, Object.assign({}, o.v, {y: o.y + off})), f));
       let maxB = 0;
       wins.forEach(w => { const v = pos[w.dataset.eid]; if (v) maxB = Math.max(maxB, v.y + hOf(w)); });
       board.style.height = Math.round(maxB * f + 40) + "px";
+    }
+    // a clip window that grew (VID_MIN) must not land on top of its neighbours: slide it sideways inside the fence if there's room, otherwise drop it below
+    function unstack(list){
+      const G = 18, done = [];
+      const hit = (a, b) => a.x < b.x + b.w + G && b.x < a.x + a.w + G && a.y < b.y + b.h + G && b.y < a.y + a.h + G;
+      list.forEach(o => {
+        const vid = isVidWin(o.w), r = {x: o.v.x, y: o.v.y, w: baseW(o.w) * clampS(o.v.s), h: o.h};
+        // posts the crew deliberately piled on each other stay piled; only a clip window (or a post it pushed) gets moved
+        let moved = false;
+        for (let n = 0; n < 50; n++){
+          const hits = done.filter(b => (moved || vid || b.vid) && hit(r, b)); if (!hits.length) break;
+          moved = true;
+          const xs = [];
+          done.forEach(b => { xs.push(b.x + b.w + G, b.x - r.w - G); });
+          const ok = xs.filter(x => x >= B.L && x + r.w <= B.R && Math.abs(x - r.x) <= r.w * 0.9)
+            .map(x => Object.assign({}, r, {x})).filter(c => !done.some(b => hit(c, b)))
+            .sort((a, b) => Math.abs(a.x - r.x) - Math.abs(b.x - r.x));
+          if (ok.length){ r.x = ok[0].x; break; }
+          r.y = Math.min(...hits.map(b => b.y + b.h)) + G;
+        }
+        o.v.x = r.x; o.v.y = r.y; done.push(Object.assign(r, {vid}));
+      });
+      list.sort((a, b) => a.v.y - b.v.y);
     }
     const later = () => { if (!raf) raf = requestAnimationFrame(layout); };
     if (window.ResizeObserver){ const ro = new ResizeObserver(later); wins.forEach(w => ro.observe(w)); ro.observe(board); }
