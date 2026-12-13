@@ -1275,15 +1275,21 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
 
   const isHeic = (f) => /hei[cf]/i.test(f.type || "") || /\.(heic|heif)$/i.test(f.name || "");
   // QuickTime-style player for uploaded clips: big play button, scrubber, time, mute
-  // still frame from a local video file: about 1 second in, max 960px, JPEG. Gives up quietly (null) if the browser can't decode it.
-  function grabStill(file){
+  // a video's thumbnail is the frame 6 seconds in; clips shorter than that use the middle frame
+  const STILL_AT = 6;
+  const stillTime = (d) => isFinite(d) && d > 0 ? (d > STILL_AT + 0.2 ? STILL_AT : d / 2) : 0;
+  // still frame from a video (a local File, or the URL of one already uploaded): STILL_AT seconds in, max 960px, JPEG.
+  // Resolves {blob, at} or null if the browser can't decode it.
+  function grabStill(src){
     return new Promise((done) => {
-      let url = null, over = false;
+      let url = null, over = false, at = 0;
+      const remote = typeof src === "string";
       const v = document.createElement("video"); v.muted = true; v.playsInline = true; v.preload = "auto";
-      const finish = (b) => { if (over) return; over = true; clearTimeout(tm); try { v.removeAttribute("src"); v.load(); } catch {} if (url) URL.revokeObjectURL(url); done(b); };
-      const tm = setTimeout(() => finish(null), 20000);
+      if (remote) v.crossOrigin = "anonymous";   // storage sends CORS headers, so the canvas stays readable
+      const finish = (b) => { if (over) return; over = true; clearTimeout(tm); try { v.removeAttribute("src"); v.load(); } catch {} if (url) URL.revokeObjectURL(url); done(b ? {blob: b, at} : null); };
+      const tm = setTimeout(() => finish(null), remote ? 60000 : 20000);
       v.addEventListener("error", () => finish(null));
-      v.addEventListener("loadedmetadata", () => { const d = v.duration; v.currentTime = isFinite(d) && d > 0 ? Math.min(1, d * 0.1) : 0; });
+      v.addEventListener("loadedmetadata", () => { at = Math.round(stillTime(v.duration) * 100) / 100; v.currentTime = at; });
       v.addEventListener("seeked", () => {
         try {
           const w = v.videoWidth, h = v.videoHeight; if (!w || !h) return finish(null);
@@ -1293,16 +1299,17 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
           c.toBlob((b) => finish(b && b.size > 2000 ? b : null), "image/jpeg", 0.8);
         } catch { finish(null); }
       }, {once:true});
-      url = URL.createObjectURL(file); v.src = url; v.load();
+      if (remote) v.src = src; else { url = URL.createObjectURL(src); v.src = url; }
+      v.load();
     });
   }
   // after a video uploads: add its still to the media item (never blocks the post if it fails)
   async function addStill(file, item){
     try {
       if (!assets || !/^video\//.test(item.type || file.type || "")) return item;
-      const b = await grabStill(file); if (!b) return item;
-      const r = await assets.upload(new File([b], (file.name || "clip").replace(/\.[^.]+$/, "") + "-still.jpg", {type:"image/jpeg"}));
-      item.poster = r.id;
+      const g = await grabStill(file); if (!g) return item;
+      const r = await assets.upload(new File([g.blob], (file.name || "clip").replace(/\.[^.]+$/, "") + "-still.jpg", {type:"image/jpeg"}));
+      item.poster = r.id; item.posterAt = g.at;
     } catch {}
     return item;
   }
@@ -3329,8 +3336,9 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
       try {
         const {assets: files} = await assets.list();
         const used = new Set();
-        const addM = (m) => { if (m && typeof m.id === "string") used.add(m.id); };
-        rawPosts.forEach(({data}) => { ["photos","phone","polaroids","trash","inbox","deleted"].forEach(f => (Array.isArray(data[f]) ? data[f] : []).forEach(addM)); addM(data.recap); });
+        // every file id anywhere in a post (feed entries, nested media) and every video's thumbnail still
+        const addM = (m) => { if (Array.isArray(m)) m.forEach(addM); else if (m && typeof m === "object"){ if (typeof m.id === "string") used.add(m.id); if (typeof m.poster === "string") used.add(m.poster); Object.values(m).forEach(x => { if (x && typeof x === "object") addM(x); }); } };
+        rawPosts.forEach(({data}) => addM(data));
         if (site.avatar) used.add(site.avatar);
         stickers.forEach(addM); stash.forEach(addM);
         (document.documentElement.innerHTML.match(/_blob\/([0-9a-f]{32})/g) || []).forEach(x => used.add(x.slice(6)));
@@ -3340,6 +3348,66 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
       finally { scan.disabled = false; show(); }
     });
     show(); return w;
+  }
+
+  // ---- Video thumbnails: give every uploaded clip a still from 6 seconds in (clips saved before this used ~1 second, or none)
+  const isVidItem = (m) => m && typeof m === "object" && typeof m.id === "string" && /^video\//.test(String(m.type || ""));
+  // video items in a post that still need the 6-second still (Recently Deleted is skipped)
+  function staleVids(data){
+    const out = [];
+    const walk = (x) => { if (Array.isArray(x)) x.forEach(walk); else if (x && typeof x === "object"){ if (isVidItem(x) && typeof x.posterAt !== "number") out.push(x); Object.values(x).forEach(y => { if (y && typeof y === "object") walk(y); }); } };
+    Object.entries(data || {}).forEach(([k, v]) => { if (k !== "deleted") walk(v); });
+    return out;
+  }
+  let thumbRun = null;
+  function thumbsWin(){
+    const {w, body} = staticWin("Video Thumbnails", `a still from ${STILL_AT} seconds into each clip`, null);
+    const st = el("span","status"); st.setAttribute("role","status");
+    const go = el("button","btn","Make thumbnails"); go.type = "button";
+    const act = el("div","actions"); act.append(st, go);
+    body.append(el("p","hint",`New uploads get this automatically. This catches up clips posted before, using the frame ${STILL_AT} seconds in (the middle for shorter clips). Keep this page open while it runs.`), act);
+    const count = () => rawPosts.reduce((n, r) => n + staleVids(r.data).length, 0);
+    const paint = () => {
+      if (thumbRun){ go.disabled = true; st.textContent = thumbRun.msg; return; }
+      const n = count(); go.disabled = !n; st.textContent = n ? `${n} clip${n === 1 ? "" : "s"} to update.` : "Every clip has its thumbnail.";
+    };
+    go.addEventListener("click", async () => {
+      if (thumbRun || !db || !assets){ if (!assets) st.textContent = "Can't upload here."; return; }
+      const todo = rawPosts.map(r => ({id: r.id, n: staleVids(r.data).length})).filter(x => x.n);
+      const total = todo.reduce((n, x) => n + x.n, 0); let done = 0, failed = 0;
+      thumbRun = {msg: `Starting…`}; paint();
+      for (const {id} of todo){
+        const rec = rawPosts.find(r => r.id === id); if (!rec) continue;
+        const made = {};   // video id -> {poster, posterAt}
+        for (const m of staleVids(rec.data)){
+          thumbRun.msg = `Working on ${done + failed + 1} of ${total}…`; st.textContent = thumbRun.msg;
+          if (made[m.id]){ done++; continue; }
+          try {
+            const g = await grabStill(vblob(m.id)); if (!g) throw 0;
+            const r = await assets.upload(new File([g.blob], (m.name || "clip").replace(/\.[^.]+$/, "") + "-still.jpg", {type:"image/jpeg"}));
+            made[m.id] = {poster: r.id, posterAt: g.at}; done++;
+          } catch { failed++; }
+        }
+        if (!Object.keys(made).length) continue;
+        // re-read the post right before saving so edits made meanwhile aren't overwritten; only touch fields that changed
+        try {
+          const snap = await db.collection("posts").doc(id).get(); if (!snap.exists) continue;
+          const data = snap.data(), patch = {};
+          Object.entries(data).forEach(([k, v]) => {
+            if (k === "deleted" || !v || typeof v !== "object") return;
+            let hit = false;
+            const walk = (x) => { if (Array.isArray(x)) x.forEach(walk); else if (x && typeof x === "object"){ if (isVidItem(x) && made[x.id] && typeof x.posterAt !== "number"){ Object.assign(x, made[x.id]); hit = true; } Object.values(x).forEach(y => { if (y && typeof y === "object") walk(y); }); } };
+            walk(v); if (hit) patch[k] = v;
+          });
+          if (Object.keys(patch).length) await upd(id, patch);
+        } catch { failed += Object.keys(made).length; done -= Object.keys(made).length; }
+      }
+      thumbRun = null;
+      if (done) logAct(`made ${STILL_AT}-second thumbnails for ${done} clip${done === 1 ? "" : "s"}`);
+      paint();
+      st.textContent = `Updated ${done} clip${done === 1 ? "" : "s"}.` + (failed ? ` ${failed} couldn't be read in this browser; try again, or in Chrome on a computer.` : "") + " Old stills show up under Scan for unused files.";
+    });
+    paint(); return w;
   }
 
   // crew-only pages: a Sign in button that brings you back to this page after the email link
@@ -3696,7 +3764,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
       case "crew": panel.append(unwin(settingsWin())); break;
       case "activity": panel.append(unwin(activityWin())); break;
       case "deleted": panel.append(unwin(deletedWin())); break;
-      case "storage": panel.append(unwin(storageWin())); break;
+      case "storage": panel.append(unwin(thumbsWin()), unwin(storageWin())); break;
     }
     wrap.append(nav, panel);
     body.append(padBtn("◂ Dashboard", "", () => { adm.settings = false; paintPosts(lastState); }), wrap);
