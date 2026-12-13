@@ -216,6 +216,26 @@ button.frame:hover{outline:2px solid var(--hot2);outline-offset:1px}
 .tourgrid{display:flex;flex-wrap:wrap;gap:18px 26px;justify-content:center;padding:6px 0 2px}
 .tourgrid .dicon{width:150px}
 .tourgrid .ico.folder{transform:scale(1.35);transform-origin:center bottom;margin-bottom:8px}
+.tourgal{margin-top:14px;padding-top:10px;border-top:1px dotted var(--plat-lo)}
+.tgal-h{font-family:var(--f-sys);font-size:12px;text-align:center;margin-bottom:8px}
+.tourgrid.tgal .ico.pola{transform:scale(1.2);transform-origin:center bottom;margin-bottom:6px}
+.tourgrid.tgal .ico.movie,.tourgrid.tgal .ico.cam{transform:scale(1.25);transform-origin:center bottom;margin-bottom:6px}
+.wallbar{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.wallbar .wchip{display:inline-flex;gap:6px;align-items:baseline;padding:3px 10px;min-height:30px;font:12px var(--f-sys)}
+.wallbar .wchip small{opacity:.65}
+.wallbar .wchip[aria-pressed="true"]{background:var(--sel);color:#fff}
+.wallsect[hidden]{display:none}
+.wallsect + .wallsect{margin-top:6px}
+.wlock{font-weight:400;opacity:.7;text-transform:none}
+.wallwin .grid.wallgrid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.wallwin.polaroids .grid.pola{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
+.wallwin.polaroids .grid.pola .tile:nth-child(3n+1){transform:rotate(-1.2deg)}
+.wallwin.polaroids .grid.pola .tile:nth-child(3n+2){transform:rotate(.9deg)}
+.wallwin.clips .frame{aspect-ratio:16/10;background:#111}
+.wallwin.clips .frame img{width:100%;height:100%;object-fit:cover}
+.wallwin.clips .frame .ghost{color:#bbb;font:12px var(--f-sys)}
+.wallwin.photos .frame img{width:100%;height:100%;object-fit:cover}
+@media (max-width:720px){.wallwin .grid.wallgrid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}.wallwin.polaroids .grid.pola{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}}
 .tourgrid .tsub{display:block;margin-top:3px;font-family:var(--f-type);font-size:12px;text-transform:lowercase;color:#333;background:none!important}
 @media (max-width:720px){.flayer{z-index:95}.tourgrid .dicon{width:120px}}
 .jw{position:absolute;display:block;height:auto;image-rendering:pixelated;filter:drop-shadow(2px 3px 0 rgba(0,0,0,.45));pointer-events:none}
@@ -1028,6 +1048,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
   <nav class="icons" aria-label="Desktop">
     <a class="icon" href="#hd" id="hdIcon"><i class="ico hd"></i><span>Lillenskap HD</span></a>
     <span id="cityIcons" style="display:contents"></span>
+    <a class="icon" href="#gallery" id="galleryIcon"><i class="ico folder"></i><span>Gallery</span></a>
     <a class="icon" href="#trash" id="trashIcon"><i class="ico trash"></i><span>Trash</span></a>
   </nav>
 </div>
@@ -2502,7 +2523,8 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
      Every folder and file opens as a window on the one desktop. Links (#chicago, #hd, #trash, #camera-roll, #tour)
      open the same windows, so a shared link lands on the desktop with that folder open. */
   const PAGES = new Set(["admin","post"]);
-  const SPECIAL = {"hd":"hd", "lillenskap-hd":"hd", "camera-roll":"roll", "roll":"roll", "trash":"trash", "tour":"tour", "all":"tour", "do-not-open":"stash"};
+  const SPECIAL = {"hd":"hd", "lillenskap-hd":"hd", "camera-roll":"roll", "roll":"roll", "trash":"trash", "tour":"tour", "all":"tour", "do-not-open":"stash",
+    "gallery":"gallery", "polaroids":"wall:pola", "clips":"wall:clips", "videos":"wall:clips", "photos":"wall:photos"};
   const hashSlug = () => { let h = ""; try { h = decodeURIComponent(location.hash.slice(1)); } catch {} return slug(h); };
   const finderKeyFor = (h) => (!h || PAGES.has(h)) ? null : (SPECIAL[h] || ("c:" + h));
   const cityLabel = (c) => c.event ? String(c.city || "").toLowerCase() : `${shortDate(c.date)} ${String(c.city || "").toLowerCase()}`.trim();
@@ -2522,7 +2544,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
   }
   function setHashFor(key){
     const m = String(key).match(/^c:([^/]+)$/);
-    const h = m ? m[1] : ({hd:"hd", roll:"camera-roll", trash:"trash", tour:"tour", stash:"do-not-open"})[key];
+    const h = m ? m[1] : ({hd:"hd", roll:"camera-roll", trash:"trash", tour:"tour", stash:"do-not-open", gallery:"gallery", "wall:pola":"polaroids", "wall:clips":"clips", "wall:photos":"photos"})[key];
     if (h) { try { history.replaceState(null, "", "#" + h); } catch {} }
   }
   function tourWin(){
@@ -2546,7 +2568,18 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
       g.append(b);
     });
     if (!list.length) g.append(el("p","fnote","no shows yet."));
-    body.append(g); w.append(tb, info, body); return w;
+    body.append(g);
+    // the gallery walls: every polaroid, clip and photo from the cities that are open
+    const gw = el("div","tourgal"); gw.append(el("div","tgal-h","Gallery · everything from every city"));
+    const gg = el("div","tourgrid tgal");
+    [["wall:pola","pola","Polaroids"],["wall:clips","movie","Clips"],["wall:photos","cam","Photos"]].forEach(([k, icon, label]) => {
+      const b = el("button","icon dicon"); b.type = "button"; b.setAttribute("aria-label", `Open the ${label} wall`);
+      b.append(el("i","ico " + icon), el("span",null,label), el("span","tsub","all cities"));
+      b.addEventListener("click", () => { setHashFor(k); openFinder(k); });
+      gg.append(b);
+    });
+    gw.append(gg); body.append(gw);
+    w.append(tb, info, body); return w;
   }
   function finderDesk(){
     const index = new Map(), ref = {}, items = [];
@@ -2581,6 +2614,7 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     add({key:"hd", width:540, build(){ return folderWin("Lillenskap HD", "desktop", [
       {key:"tour", icon:"folder", label:"Tour", badge: cities.filter(c => !c.event).length},
       {key:"roll", icon:"cam", label:"Camera Roll"},
+      {key:"gallery", icon:"folder", label:"Gallery"},
       {key:"stash", icon:"folder", label:"DO NOT OPEN", locked: !stashUnlocked},
       {key:"sys", icon:"folder", label:"System Folder"},
       {key:"readme", icon:"doc", label:"ReadMe.txt"},
@@ -2685,6 +2719,93 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
       });
       return w.w;
     }});
+
+    // ---- Gallery: three walls (Polaroids, Clips, Photos) with everything from every city that's open,
+    // newest show first. Cities still locked for fans stay off the walls (crew see them, marked).
+    // Thumbnails are small resized copies (sized / rblob) and clips show their saved still, never the video, until opened.
+    const WALLS = [
+      {key:"wall:pola", hash:"polaroids", icon:"pola", label:"Polaroids", cls:"grid pola wallgrid", empty:"No polaroids yet."},
+      {key:"wall:clips", hash:"clips", icon:"movie", label:"Clips", cls:"grid wallgrid", empty:"No clips yet."},
+      {key:"wall:photos", hash:"photos", icon:"cam", label:"Photos", cls:"grid wallgrid", empty:"No photos yet."}
+    ];
+    const VID_EXT = /\.(mp4|mov|m4v|webm)$/i;
+    const wallOf = (kind, m) => {
+      if (kind === "polaroid") return "wall:pola";
+      if (isVidM(m) || (!m.type && VID_EXT.test(m.name || ""))) return "wall:clips";
+      if (/^image\//.test(m.type || "") || (!m.type && !/^(audio|voice|file)$/.test(kind))) return "wall:photos";
+      return null;   // audio, voice memos, PDFs and other files stay in the city posts
+    };
+    const WALL_KINDS = new Set(["photo","phone","polaroid","video","gif","scan","youtube"]);
+    const wallData = new Map(WALLS.map(w => [w.key, []]));   // wall key -> [{c, list}]
+    let ytN = 0;
+    cities.filter(c => c.rec && (canEdit || !isLocked(c.rec.data))).slice().reverse().forEach(c => {
+      const p = c.rec.data, cityLc = String(p.city || "").toLowerCase(), seen = new Set();
+      const per = new Map(WALLS.map(w => [w.key, []]));
+      feedEntries(p).slice().reverse().forEach(e => {
+        if (!WALL_KINDS.has(e.kind)) return;
+        const badge = !canEdit ? "" : (e.pending ? "pending" : e.hidden ? "hidden" : (e.revealAt && e.revealAt > nowMs()) ? "scheduled" : "");
+        if (e.kind === "youtube"){
+          const yt = ytId(e.url); if (!yt || seen.has("yt:" + e.url)) return; seen.add("yt:" + e.url);
+          const key = "wall:yt" + (ytN++), name = `${cityLc} · recap`;
+          const url = e.url;
+          add({key, width:720, build(){
+            const vw = mkWin(name, pathEl(`Lillenskap HD ▸ Gallery ▸ Clips`), "youtube movie"); vw.body.classList.add("vbody"); vw.w.classList.add("mediawin");
+            vw.body.append(ytPlayer(url, `${cityLabel(c)} · recap`)); return vw.w;
+          }});
+          per.get("wall:clips").push({yt, key, name, cap: String(e.caption || "").trim(), badge});
+          return;
+        }
+        mediaList(e.media).forEach((m, i) => {
+          if (seen.has(m.id)) return;
+          const wk = wallOf(e.kind, m); if (!wk) return; seen.add(m.id);
+          const cap = String(m.caption || e.caption || "").trim();
+          const name = wk === "wall:pola" ? (cap || `${cityLc} ${shortDate(p.date)}`) : `${cityLc} · ${m.name || (wk === "wall:clips" ? "clip" : "IMG")}`;
+          const b = badge || (!canEdit ? "" : m.pending ? "pending" : m.hidden ? "hidden" : "");
+          if (!index.has("m:" + m.id)) index.set("m:" + m.id, {m, name, where:`Gallery ▸ ${WALLS.find(w => w.key === wk).label} ▸ ${cityLabel(c)}`, vid:isVidM(m), onDelete:null});
+          per.get(wk).push({m, key:"m:" + m.id, name, cap, badge:b});
+        });
+      });
+      per.forEach((list, wk) => { if (list.length) wallData.get(wk).push({c, list, locked: isLocked(p)}); });
+    });
+    const wallCount = (wk) => wallData.get(wk).reduce((n, g) => n + g.list.length, 0);
+    const wallTile = (x) => {
+      const t = el("div","tile"), f = el("button","frame"); f.type = "button"; f.setAttribute("aria-label", "Open " + x.name);
+      const vid = x.yt || (x.m && isVidM(x.m));
+      const pic = (src) => { const im = el("img"); im.loading = "lazy"; im.decoding = "async"; im.alt = x.cap || x.name; if (src) im.src = src; return im; };
+      if (x.yt) f.append(pic(`https://i.ytimg.com/vi/${x.yt}/mqdefault.jpg`));
+      else if (vid) f.append(x.m.poster ? pic(rblob(x.m.poster, 480, 600)) : el("div","ghost","clip"));
+      else { const im = pic(null); sized(im, x.m, 480); f.append(im); }
+      if (vid) f.append(el("span","vplay"));
+      if (x.badge) f.append(el("span","adm-badge b-" + x.badge, x.badge));
+      f.addEventListener("click", () => ref.d && ref.d.open(x.key));
+      t.append(f, el("div","fn" + (x.cap ? " cap" : ""), x.cap || x.name));
+      return t;
+    };
+    WALLS.forEach(W => add({key:W.key, width:820, build(){
+      const groups = wallData.get(W.key), n = wallCount(W.key);
+      const w = mkWin(W.label, pathEl("Lillenskap HD ▸ Gallery"), nItems(n));
+      w.w.classList.add("wallwin", W.hash);
+      if (!n){ w.body.append(el("p","empty-trash", W.empty + " They show up here after each show.")); return w.w; }
+      // sort the wall by city: All, or one show at a time
+      const bar = el("div","wallbar"); bar.setAttribute("role","toolbar"); bar.setAttribute("aria-label", "Show " + W.label.toLowerCase() + " from");
+      const secs = [];
+      const pick = (slugOrAll, btn) => {
+        bar.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b === btn)));
+        secs.forEach(s => { s.hidden = slugOrAll !== "*" && s.dataset.city !== slugOrAll; });
+      };
+      const chip = (txt, k, cnt) => { const b = el("button","btn wchip"); b.type = "button"; b.append(el("span",null,txt), el("small",null,String(cnt))); b.setAttribute("aria-pressed", String(k === "*")); b.addEventListener("click", () => pick(k, b)); bar.append(b); };
+      chip("all cities", "*", n);
+      if (groups.length > 1) groups.forEach(g => chip(cityLabel(g.c), g.c.slug, g.list.length));
+      w.body.append(bar);
+      groups.forEach(g => {
+        const s = el("section","wallsect"); s.dataset.city = g.c.slug;
+        const h = el("div","fsect", cityLabel(g.c).toUpperCase()); if (g.locked) h.append(el("span","wlock"," · locked for fans"));
+        const grid = el("div", W.cls); g.list.forEach(x => grid.append(wallTile(x)));
+        s.append(h, grid); secs.push(s); w.body.append(s);
+      });
+      return w.w;
+    }}));
+    add({key:"gallery", width:480, build(){ return folderWin("Gallery", "Lillenskap HD", WALLS.map(W => ({key:W.key, icon:W.icon, label:W.label, badge:wallCount(W.key)}))); }});
 
     // ---- the desktop Trash: every show's outtakes, grouped by date
     const trashGroups = cities.filter(c => c.rec && !(isLocked(c.rec.data) && !canEdit) && mediaList(c.rec.data.trash).length);
@@ -3819,6 +3940,8 @@ body:not([data-city]) .icon span,body[data-city=""] .icon span{background:#1b144
     const m = $("tourMenu"); m.textContent = "";
     const allM = el("a",null); allM.href = "#all"; allM.setAttribute("role","menuitem"); allM.append(el("span",null,"All Cities")); if (!cur) allM.setAttribute("aria-current","page"); m.append(allM, el("hr"));
     list.forEach(c => { const a = cityLink(c, null, cur); a.setAttribute("role","menuitem"); a.append(el("span",null,c.city), el("small",null,shortDate(c.date))); m.append(a); });
+    m.append(el("hr"));
+    [["polaroids","Polaroids"],["clips","Clips"],["photos","Photos"]].forEach(([h, t]) => { const a = el("a"); a.href = "#" + h; a.setAttribute("role","menuitem"); a.append(el("span",null,t), el("small",null,"wall")); m.append(a); });
     if (typeof tourExtras === "function") tourExtras(m);
     $("aboutWin").hidden = !!cur; if (!cur) requestAnimationFrame(fitAboutLine);
     document.body.dataset.city = cur;
