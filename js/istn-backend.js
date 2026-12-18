@@ -32,6 +32,19 @@
   const fail = (error) => { const e = new Error(error.message || "db error"); e.code = error.code === "42501" ? "permission_denied" : (error.code || "db_error"); return e; };
   const snapDoc = (id, data) => ({ id, exists: data != null, data: () => (data == null ? undefined : JSON.parse(JSON.stringify(data))) });
 
+  // startup: fetch every public doc in ONE request (instead of 7 separate ones, each with its own CORS preflight).
+  // The first reads on page load are answered from it; any realtime change or write, or 5 s passing, switches back to live reads.
+  const BOOT_COLS = ["posts", "site", "secret"];
+  let bootP = null, bootAt = 0, bootOff = false;
+  const bootRows = () => (bootP || (bootAt = Date.now(), bootP = sb.from("docs").select("col,id,data").in("col", BOOT_COLS).limit(5000)
+    .then(({ data, error }) => (error ? null : data), () => null)));
+  const bootLive = (col) => !bootOff && BOOT_COLS.includes(col) && (!bootAt || Date.now() - bootAt < 5000);
+  const bootDone = () => { bootOff = true; };
+  bootRows();
+  // the same read asked twice at once shares one request
+  const inflight = new Map();
+  const shared = (key, fn) => { if (inflight.has(key)) return inflight.get(key); const p = fn().finally(() => inflight.delete(key)); inflight.set(key, p); return p; };
+
   // one realtime channel per collection; listeners refetch on any change
   const chans = new Map();
   function watch(col, fn) {
@@ -39,7 +52,7 @@
     if (!c) {
       c = { fns: new Set(), ch: null };
       c.ch = sb.channel("docs-" + col)
-        .on("postgres_changes", { event: "*", schema: "public", table: "docs", filter: "col=eq." + col }, (p) => { c.fns.forEach(f => f(p)); })
+        .on("postgres_changes", { event: "*", schema: "public", table: "docs", filter: "col=eq." + col }, (p) => { bootDone(); c.fns.forEach(f => f(p)); })
         .subscribe();
       chans.set(col, c);
     }
@@ -55,14 +68,18 @@
   function docRef(col, id) {
     return {
       id,
-      async get() { const { data, error } = await sb.from("docs").select("data").eq("col", col).eq("id", id).maybeSingle(); if (error) throw fail(error); return snapDoc(id, data ? data.data : null); },
-      async set(v) { const { error } = await sb.from("docs").upsert({ col, id, data: v, updated_at: new Date().toISOString() }); if (error) throw fail(error); },
+      async get() {
+        if (bootLive(col)) { const rows = await bootRows(); if (rows && bootLive(col)) { const r = rows.find(x => x.col === col && x.id === id); return snapDoc(id, r ? r.data : null); } }
+        return shared("d:" + col + "/" + id, async () => { const { data, error } = await sb.from("docs").select("data").eq("col", col).eq("id", id).maybeSingle(); if (error) throw fail(error); return snapDoc(id, data ? data.data : null); });
+      },
+      async set(v) { bootDone(); const { error } = await sb.from("docs").upsert({ col, id, data: v, updated_at: new Date().toISOString() }); if (error) throw fail(error); },
       async update(patch) {
+        bootDone();
         const { data, error } = await sb.rpc("doc_update", { p_col: col, p_id: id, p_patch: patch });
         if (error) throw fail(error);
         if (!data) { const e = new Error("no such document"); e.code = "not_found"; throw e; }
       },
-      async delete() { const { error } = await sb.from("docs").delete().eq("col", col).eq("id", id); if (error) throw fail(error); },
+      async delete() { bootDone(); const { error } = await sb.from("docs").delete().eq("col", col).eq("id", id); if (error) throw fail(error); },
       onSnapshot(cb, onErr) {
         let alive = true;
         const load = async () => { try { const s = await this.get(); if (alive) cb(s); } catch (e) { if (alive && onErr) onErr(e); } };
@@ -77,8 +94,9 @@
   function query(col, ord, lim) {
     const run = async () => {
       // ordering happens here so it works on any field inside the JSON data
-      const { data, error } = await sb.from("docs").select("id,data").eq("col", col).limit(5000);
-      if (error) throw fail(error);
+      let data = null;
+      if (bootLive(col)) { const all = await bootRows(); if (all && bootLive(col)) data = all.filter(r => r.col === col); }
+      if (!data) data = await shared("q:" + col, async () => { const { data, error } = await sb.from("docs").select("id,data").eq("col", col).limit(5000); if (error) throw fail(error); return data; });
       let rows = (data || []).map(r => ({ id: r.id, d: r.data || {} }));
       if (ord) {
         const [f, dir] = ord, k = dir === "desc" ? -1 : 1;
