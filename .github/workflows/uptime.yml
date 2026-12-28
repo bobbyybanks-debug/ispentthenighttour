@@ -1,0 +1,74 @@
+# Checks every 10 minutes that the blog's data (Supabase Data API) answers.
+# If it fails twice in a row a minute apart, it opens a GitHub issue assigned to Bobby (GitHub emails him),
+# and closes that issue again once the data answers. Run it by hand from the Actions tab to test.
+name: Uptime check
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ask Supabase for the site settings
+        id: probe
+        env:
+          SB_URL: https://zppwfpgsqwwljvgvtnri.supabase.co
+          # the public (publishable) key that the site itself ships in js/istn-backend.js
+          SB_KEY: sb_publishable_sOtBdkzyH6yjLMMuHpB3Bg_ef2iQzLE
+        run: |
+          probe() {
+            curl -s -o /tmp/body -w "%{http_code}" --max-time 20 \
+              -H "apikey: $SB_KEY" -H "Authorization: Bearer $SB_KEY" \
+              "$SB_URL/rest/v1/docs?select=id&col=eq.site&limit=1" || echo 000
+          }
+          code=$(probe)
+          if [ "$code" != "200" ]; then sleep 60; code=$(probe); fi
+          echo "HTTP $code"; head -c 300 /tmp/body 2>/dev/null; echo
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          if [ "$code" = "200" ]; then echo "up=true" >> "$GITHUB_OUTPUT"; else echo "up=false" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Open or close the outage issue
+        uses: actions/github-script@v7
+        env:
+          UP: ${{ steps.probe.outputs.up }}
+          CODE: ${{ steps.probe.outputs.code }}
+        with:
+          script: |
+            const label = "site-down";
+            const up = process.env.UP === "true";
+            const { owner, repo } = context.repo;
+            const open = (await github.rest.issues.listForRepo({ owner, repo, state: "open", labels: label, per_page: 10 })).data;
+            const run = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
+            if (!up && !open.length) {
+              try { await github.rest.issues.createLabel({ owner, repo, name: label, color: "d73a4a" }); } catch {}
+              await github.rest.issues.create({
+                owner, repo, labels: [label], assignees: ["bobbyybanks-debug"],
+                title: "lillenskap.blog data isn't loading (Supabase answered HTTP " + process.env.CODE + ")",
+                body: [
+                  "The uptime check couldn't load the blog's data from Supabase twice in a row, a minute apart.",
+                  "Fans with a saved copy still see the last posts; new visitors see an error.",
+                  "",
+                  "**Quick fix:** Supabase dashboard → Project Settings → General → **Restart project**.",
+                  "",
+                  `Check run: ${run}`,
+                  "This issue closes by itself once the data loads again.",
+                ].join("\n"),
+              });
+            } else if (up && open.length) {
+              for (const i of open) {
+                await github.rest.issues.createComment({ owner, repo, issue_number: i.number, body: "The data is loading again. Closing. " + run });
+                await github.rest.issues.update({ owner, repo, issue_number: i.number, state: "closed" });
+              }
+            }
+            if (!up) core.setFailed("Supabase Data API answered HTTP " + process.env.CODE);

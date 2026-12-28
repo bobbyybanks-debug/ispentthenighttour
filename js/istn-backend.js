@@ -41,6 +41,52 @@
   const bootLive = (col) => !bootOff && BOOT_COLS.includes(col) && (!bootAt || Date.now() - bootAt < 5000);
   const bootDone = () => { bootOff = true; };
   bootRows();
+
+  // saved copy: the last posts and site settings this browser loaded, kept in localStorage.
+  // If the database API is down or stuck (as on Dec 14-17), reads fall back to it instead of showing an error,
+  // and a small notice says the page is a saved copy. The 30 s poll keeps trying and swaps live data back in.
+  const CACHE_KEY = "istn-saved-v1", CACHE_COLS = ["posts", "site"], SLOW_MS = 4000;
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(CACHE_KEY) || "null"); } catch {}
+  if (!saved || typeof saved !== "object" || !saved.rows) saved = { at: 0, rows: {} };
+  let saveT = null;
+  const persist = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { saved.at = Date.now(); localStorage.setItem(CACHE_KEY, JSON.stringify(saved)); } catch {} }, 300); };
+  const keepCol = (col, rows) => { if (!CACHE_COLS.includes(col)) return; const m = {}; rows.forEach(r => { m[r.id] = r.data; }); saved.rows[col] = m; persist(); };
+  const keepDoc = (col, id, data) => { if (!CACHE_COLS.includes(col)) return; const m = saved.rows[col] || (saved.rows[col] = {}); if (data == null) delete m[id]; else m[id] = data; persist(); };
+  const hasCol = (col) => CACHE_COLS.includes(col) && !!saved.rows[col];
+  bootRows().then(rows => { if (!rows) return; CACHE_COLS.forEach(c => keepCol(c, rows.filter(r => r.col === c)));
+    if (offline) pollers.forEach(f => f()); });   // it answered late: swap the saved copy for live data now
+
+  // the notice
+  let offline = false, note = null;
+  const setOffline = (on) => {
+    if (on === offline) return; offline = on;
+    try { window.dispatchEvent(new CustomEvent("istn-offline", { detail: { offline: on, savedAt: saved.at } })); } catch {}
+    if (!document.body) return;
+    if (on && !note) {
+      note = document.createElement("div");
+      note.setAttribute("role", "status");
+      note.style.cssText = "position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:99999;max-width:calc(100vw - 24px);box-sizing:border-box;" +
+        "background:#ddd;color:#000;border:1px solid #000;box-shadow:2px 2px 0 #000;padding:6px 10px;font-family:var(--f-sys, inherit);font-size:12px;line-height:1.35;text-align:center;pointer-events:none";
+      const when = saved.at ? new Date(saved.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+      note.textContent = "The tour files are slow to answer. Showing the copy saved " + (when ? "on " + when : "earlier") + " while we reconnect…";
+      document.body.append(note);
+    } else if (!on && note) { note.remove(); note = null; }
+  };
+  // the startup request, but if it hasn't answered within SLOW_MS and there's a saved copy, say so ("slow")
+  const bootOrSlow = (col) => !hasCol(col) ? bootRows() :
+    Promise.race([bootRows(), new Promise(r => setTimeout(() => r("slow"), SLOW_MS))]);
+  // live read first; if it fails, or takes longer than SLOW_MS, answer from the saved copy (when there is one)
+  const orSaved = (col, live, fromSaved) => {
+    const p = live.then(v => { setOffline(false); return v; });
+    if (!hasCol(col)) return p;
+    return new Promise((res, rej) => {
+      let done = false;
+      const fall = () => { if (done) return; done = true; setOffline(true); res(fromSaved()); };
+      const t = setTimeout(fall, SLOW_MS);
+      p.then(v => { clearTimeout(t); if (!done) { done = true; res(v); } }, (e) => { clearTimeout(t); if (!done) { fall(); } else rej(e); });
+    });
+  };
   // the same read asked twice at once shares one request
   const inflight = new Map();
   const shared = (key, fn) => { if (inflight.has(key)) return inflight.get(key); const p = fn().finally(() => inflight.delete(key)); inflight.set(key, p); return p; };
@@ -69,8 +115,9 @@
     return {
       id,
       async get() {
-        if (bootLive(col)) { const rows = await bootRows(); if (rows && bootLive(col)) { const r = rows.find(x => x.col === col && x.id === id); return snapDoc(id, r ? r.data : null); } }
-        return shared("d:" + col + "/" + id, async () => { const { data, error } = await sb.from("docs").select("data").eq("col", col).eq("id", id).maybeSingle(); if (error) throw fail(error); return snapDoc(id, data ? data.data : null); });
+        if (bootLive(col)) { const rows = await bootOrSlow(col); if (rows === "slow") { setOffline(true); return snapDoc(id, (saved.rows[col] || {})[id]); } if (rows && bootLive(col)) { const r = rows.find(x => x.col === col && x.id === id); return snapDoc(id, r ? r.data : null); } }
+        const live = shared("d:" + col + "/" + id, async () => { const { data, error } = await sb.from("docs").select("data").eq("col", col).eq("id", id).maybeSingle(); if (error) throw fail(error); keepDoc(col, id, data ? data.data : null); return snapDoc(id, data ? data.data : null); });
+        return orSaved(col, live, () => snapDoc(id, (saved.rows[col] || {})[id]));
       },
       async set(v) { bootDone(); const { error } = await sb.from("docs").upsert({ col, id, data: v, updated_at: new Date().toISOString() }); if (error) throw fail(error); },
       async update(patch) {
@@ -95,8 +142,10 @@
     const run = async () => {
       // ordering happens here so it works on any field inside the JSON data
       let data = null;
-      if (bootLive(col)) { const all = await bootRows(); if (all && bootLive(col)) data = all.filter(r => r.col === col); }
-      if (!data) data = await shared("q:" + col, async () => { const { data, error } = await sb.from("docs").select("id,data").eq("col", col).limit(5000); if (error) throw fail(error); return data; });
+      if (bootLive(col)) { const all = await bootOrSlow(col); if (all === "slow") { setOffline(true); data = Object.entries(saved.rows[col] || {}).map(([id, d]) => ({ id, data: d })); } else if (all && bootLive(col)) data = all.filter(r => r.col === col); }
+      if (!data) data = await orSaved(col,
+        shared("q:" + col, async () => { const { data, error } = await sb.from("docs").select("id,data").eq("col", col).limit(5000); if (error) throw fail(error); keepCol(col, data || []); return data; }),
+        () => Object.entries(saved.rows[col] || {}).map(([id, d]) => ({ id, data: d })));
       let rows = (data || []).map(r => ({ id: r.id, d: r.data || {} }));
       if (ord) {
         const [f, dir] = ord, k = dir === "desc" ? -1 : 1;
